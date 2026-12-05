@@ -2,10 +2,45 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Minhas Finanças</title>
+    <!-- Tipografia Fintech (Plus Jakarta Sans) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                    },
+                    colors: {
+                        navy: {
+                            800: '#003B73',
+                            900: '#002D5A',
+                            950: '#001F3F',
+                        },
+                        brand: {
+                            50: '#FFF5EB',
+                            100: '#FFE6CC',
+                            200: '#FFCC99',
+                            500: '#FF7A00',
+                            600: '#EC7000',
+                            700: '#D16000',
+                        }
+                    },
+                    boxShadow: {
+                        'card': '0 1px 3px rgba(0, 45, 90, 0.05), 0 6px 16px rgba(0, 45, 90, 0.05)',
+                        'nav': '0 -4px 20px rgba(0, 45, 90, 0.07)',
+                        'modal': '0 20px 50px rgba(0, 31, 63, 0.22)',
+                    }
+                }
+            }
+        };
+    </script>
     <!-- React e ReactDOM -->
     <script src="https://unpkg.com/react@17/umd/react.production.min.js" crossorigin></script>
     <script src="https://unpkg.com/react-dom@17/umd/react-dom.production.min.js" crossorigin></script>
@@ -15,14 +50,57 @@
     <!-- Ícone PWA e Aba do Navegador -->
     <link rel="icon" type="image/jpeg" href="Logo.png">
     <link rel="apple-touch-icon" href="Logo.png">
+
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #F2F4F8;
+            color: #0F172A;
+            -webkit-font-smoothing: antialiased;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        .pb-safe {
+            padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+        }
+        .nav-safe {
+            padding-bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px));
+        }
+    </style>
 </head>
-<body class="bg-gray-50 text-gray-800">
+<body class="bg-[#F2F4F8] text-slate-900">
     <div id="root"></div>
 
     <script>
         const e = React.createElement;
 
-        const LISTA_CATEGORIAS = [
+        const PREFIXO_HASH_SENHA = 'sha256:';
+
+        async function gerarHashSenha(texto) {
+            const valor = String(texto || '');
+            if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+                try {
+                    const encoder = new TextEncoder();
+                    const dados = encoder.encode(valor);
+                    const hashBuffer = await window.crypto.subtle.digest('SHA-256', dados);
+                    const hashArray = Array.from(new Uint8Array(hashBuffer));
+                    const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+                    return PREFIXO_HASH_SENHA + hashHex;
+                } catch (err) {}
+            }
+            let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+            for (let i = 0; i < valor.length; i++) {
+                const ch = valor.charCodeAt(i);
+                h1 = Math.imul(h1 ^ ch, 2654435761);
+                h2 = Math.imul(h2 ^ ch, 1597334677);
+            }
+            h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+            h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+            return PREFIXO_HASH_SENHA + (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16);
+        }
+
+        const CATEGORIAS_PADRAO = [
             'Moradia', 
             'Alimentação', 
             'Transporte', 
@@ -35,6 +113,161 @@
             'Salário', 
             'Outros'
         ];
+
+        const MESES_SELECAO = [
+            { num: '01', curto: 'Jan', nome: 'Janeiro' },
+            { num: '02', curto: 'Fev', nome: 'Fevereiro' },
+            { num: '03', curto: 'Mar', nome: 'Março' },
+            { num: '04', curto: 'Abr', nome: 'Abril' },
+            { num: '05', curto: 'Mai', nome: 'Maio' },
+            { num: '06', curto: 'Jun', nome: 'Junho' },
+            { num: '07', curto: 'Jul', nome: 'Julho' },
+            { num: '08', curto: 'Ago', nome: 'Agosto' },
+            { num: '09', curto: 'Set', nome: 'Setembro' },
+            { num: '10', curto: 'Out', nome: 'Outubro' },
+            { num: '11', curto: 'Nov', nome: 'Novembro' },
+            { num: '12', curto: 'Dez', nome: 'Dezembro' }
+        ];
+
+        const TODOS_MESES_NUM = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+
+        function montarDataNoMesPreservandoDia(ano, mesStr, diaPreferencial) {
+            const anoNum = parseInt(ano, 10);
+            const mesNum = parseInt(mesStr, 10);
+            const diaAlvo = parseInt(diaPreferencial || '1', 10);
+            const ultimoDiaDoMes = new Date(anoNum, mesNum, 0).getDate();
+            const diaFinal = Math.min(diaAlvo, ultimoDiaDoMes);
+            return `${anoNum}-${String(mesNum).padStart(2, '0')}-${String(diaFinal).padStart(2, '0')}`;
+        }
+
+        function unificarCategorias(listaBase, listaExtra) {
+            const resultado = [];
+            const vistas = new Set();
+            [].concat(listaBase || [], listaExtra || []).forEach(cat => {
+                const limpa = String(cat || '').trim();
+                if (!limpa) return;
+                const chave = limpa.toLowerCase();
+                if (!vistas.has(chave)) {
+                    vistas.add(chave);
+                    resultado.push(limpa);
+                }
+            });
+            return resultado.length > 0 ? resultado : [].concat(CATEGORIAS_PADRAO);
+        }
+
+        function Icone({ nome, className = 'w-4 h-4' }) {
+            const props = {
+                className,
+                viewBox: '0 0 24 24',
+                fill: 'none',
+                stroke: 'currentColor',
+                strokeWidth: '2',
+                strokeLinecap: 'round',
+                strokeLinejoin: 'round',
+                'aria-hidden': 'true'
+            };
+
+            switch (nome) {
+                case 'home':
+                    return e('svg', props,
+                        e('path', { d: 'M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z' })
+                    );
+                case 'analytics':
+                    return e('svg', props,
+                        e('line', { x1: '18', y1: '20', x2: '18', y2: '10' }),
+                        e('line', { x1: '12', y1: '20', x2: '12', y2: '4' }),
+                        e('line', { x1: '6', y1: '20', x2: '6', y2: '14' })
+                    );
+                case 'forecast':
+                    return e('svg', props,
+                        e('polyline', { points: '22 7 13.5 15.5 8.5 10.5 2 17' }),
+                        e('polyline', { points: '16 7 22 7 22 13' })
+                    );
+                case 'lock':
+                    return e('svg', props,
+                        e('rect', { x: '3', y: '11', width: '18', height: '11', rx: '2', ry: '2' }),
+                        e('path', { d: 'M7 11V7a5 5 0 0 1 10 0v4' })
+                    );
+                case 'plus':
+                    return e('svg', props,
+                        e('line', { x1: '12', y1: '5', x2: '12', y2: '19' }),
+                        e('line', { x1: '5', y1: '12', x2: '19', y2: '12' })
+                    );
+                case 'search':
+                    return e('svg', props,
+                        e('circle', { cx: '11', cy: '11', r: '8' }),
+                        e('line', { x1: '21', y1: '21', x2: '16.65', y2: '16.65' })
+                    );
+                case 'download':
+                    return e('svg', props,
+                        e('path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }),
+                        e('polyline', { points: '7 10 12 15 17 10' }),
+                        e('line', { x1: '12', y1: '15', x2: '12', y2: '3' })
+                    );
+                case 'upload':
+                    return e('svg', props,
+                        e('path', { d: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4' }),
+                        e('polyline', { points: '17 8 12 3 7 8' }),
+                        e('line', { x1: '12', y1: '3', x2: '12', y2: '15' })
+                    );
+                case 'trash':
+                    return e('svg', props,
+                        e('polyline', { points: '3 6 5 6 21 6' }),
+                        e('path', { d: 'M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6' }),
+                        e('path', { d: 'M10 11v6' }),
+                        e('path', { d: 'M14 11v6' }),
+                        e('path', { d: 'M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2' })
+                    );
+                case 'edit':
+                    return e('svg', props,
+                        e('path', { d: 'M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7' }),
+                        e('path', { d: 'M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z' })
+                    );
+                case 'repeat':
+                    return e('svg', props,
+                        e('polyline', { points: '17 1 21 5 17 9' }),
+                        e('path', { d: 'M3 11V9a4 4 0 0 1 4-4h14' }),
+                        e('polyline', { points: '7 23 3 19 7 15' }),
+                        e('path', { d: 'M21 13v2a4 4 0 0 1-4 4H3' })
+                    );
+                case 'arrowUpRight':
+                    return e('svg', props,
+                        e('line', { x1: '7', y1: '17', x2: '17', y2: '7' }),
+                        e('polyline', { points: '7 7 17 7 17 17' })
+                    );
+                case 'arrowDownRight':
+                    return e('svg', props,
+                        e('line', { x1: '7', y1: '7', x2: '17', y2: '17' }),
+                        e('polyline', { points: '17 7 17 17 7 17' })
+                    );
+                case 'wallet':
+                    return e('svg', props,
+                        e('path', { d: 'M21 12V7H5a2 2 0 0 1 0-4h14v4' }),
+                        e('path', { d: 'M3 5v14a2 2 0 0 0 2 2h16v-5' }),
+                        e('path', { d: 'M18 12a2 2 0 0 0 0 4h4v-4h-4z' })
+                    );
+                case 'clock':
+                    return e('svg', props,
+                        e('circle', { cx: '12', cy: '12', r: '10' }),
+                        e('polyline', { points: '12 6 12 12 16 14' })
+                    );
+                case 'check':
+                    return e('svg', props,
+                        e('polyline', { points: '20 6 9 17 4 12' })
+                    );
+                case 'shield':
+                    return e('svg', props,
+                        e('path', { d: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' })
+                    );
+                case 'tag':
+                    return e('svg', props,
+                        e('path', { d: 'M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z' }),
+                        e('line', { x1: '7', y1: '7', x2: '7.01', y2: '7' })
+                    );
+                default:
+                    return null;
+            }
+        }
 
         function App() {
             const [senhaSalva, setSenhaSalva] = React.useState(() => localStorage.getItem('meu_financeiro_senha') || '');
@@ -67,9 +300,32 @@
             });
             const [itemParaExcluir, setItemParaExcluir] = React.useState(null);
             
-            // Novos estados para a limpeza de histórico
+            // Modal de limpeza de histórico
             const [exibirModalLimpar, setExibirModalLimpar] = React.useState(false);
             const [anoParaLimpar, setAnoParaLimpar] = React.useState('');
+
+            // Modal de duplicação de recorrências (individual ou todas do ano)
+            const [modalDuplicacao, setModalDuplicacao] = React.useState(null);
+
+            // Categorias personalizáveis persistidas localmente
+            const [categorias, setCategorias] = React.useState(() => {
+                try {
+                    const salvas = localStorage.getItem('meu_financeiro_categorias');
+                    if (salvas) {
+                        const parsed = JSON.parse(salvas);
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            return unificarCategorias(parsed, []);
+                        }
+                    }
+                } catch (err) {}
+                return [].concat(CATEGORIAS_PADRAO);
+            });
+
+            // Modal de gerenciamento de categorias
+            const [exibirModalCategorias, setExibirModalCategorias] = React.useState(false);
+            const [nomeNovaCategoria, setNomeNovaCategoria] = React.useState('');
+            const [categoriaEmEdicao, setCategoriaEmEdicao] = React.useState(null);
+            const [novoNomeCategoriaEdicao, setNovoNomeCategoriaEdicao] = React.useState('');
             
             const [lancamentos, setLancamentos] = React.useState(() => {
                 try {
@@ -83,9 +339,51 @@
                 ];
             });
 
+            const persistirLancamentosComSeguranca = (lista) => {
+                try {
+                    localStorage.setItem('meu_financeiro_lancamentos', JSON.stringify(lista));
+                    return true;
+                } catch (err) {
+                    const isQuota = err && (err.name === 'QuotaExceededError' || err.code === 22 || err.code === 1014);
+                    if (isQuota) {
+                        alert('Aviso: O limite de armazenamento local do navegador foi atingido. Exporte um backup Excel (.xlsx) e utilize o botão "Limpar" para apagar anos antigos antes de continuar.');
+                    } else {
+                        alert('Não foi possível salvar os dados localmente no navegador.');
+                    }
+                    return false;
+                }
+            };
+
             React.useEffect(() => {
-                localStorage.setItem('meu_financeiro_lancamentos', JSON.stringify(lancamentos));
+                persistirLancamentosComSeguranca(lancamentos);
             }, [lancamentos]);
+
+            React.useEffect(() => {
+                try {
+                    localStorage.setItem('meu_financeiro_categorias', JSON.stringify(categorias));
+                } catch (err) {}
+            }, [categorias]);
+
+            // Garante que qualquer categoria já existente em lançamentos antigos esteja listada
+            React.useEffect(() => {
+                const catsDosLancamentos = lancamentos.map(l => l.categoria).filter(Boolean);
+                const unificadas = unificarCategorias(categorias, catsDosLancamentos);
+                if (unificadas.length !== categorias.length) {
+                    setCategorias(unificadas);
+                }
+            }, []);
+
+            // Bloqueio automático ao minimizar, trocar de aba ou bloquear a tela
+            React.useEffect(() => {
+                const aoMudarVisibilidade = () => {
+                    if (document.hidden && senhaSalva) {
+                        setAutenticado(false);
+                        setSenhaDigitada('');
+                    }
+                };
+                document.addEventListener('visibilitychange', aoMudarVisibilidade);
+                return () => document.removeEventListener('visibilitychange', aoMudarVisibilidade);
+            }, [senhaSalva]);
 
             React.useEffect(() => {
                 try {
@@ -141,22 +439,38 @@
                 return str;
             };
 
-            const handleAutenticacao = (ev) => {
+            const handleAutenticacao = async (ev) => {
                 ev.preventDefault();
                 if (!senhaSalva) {
                     if (!senhaDigitada.trim()) return;
-                    localStorage.setItem('meu_financeiro_senha', senhaDigitada);
-                    setSenhaSalva(senhaDigitada);
+                    const hashGerado = await gerarHashSenha(senhaDigitada);
+                    localStorage.setItem('meu_financeiro_senha', hashGerado);
+                    setSenhaSalva(hashGerado);
                     setAutenticado(true);
                     setSenhaDigitada('');
                     alert('Senha cadastrada com sucesso!');
                 } else {
-                    if (senhaDigitada === senhaSalva) {
-                        setAutenticado(true);
-                        setSenhaDigitada('');
+                    const isHashSalvo = senhaSalva.startsWith(PREFIXO_HASH_SENHA);
+                    if (isHashSalvo) {
+                        const hashDigitado = await gerarHashSenha(senhaDigitada);
+                        if (hashDigitado === senhaSalva) {
+                            setAutenticado(true);
+                            setSenhaDigitada('');
+                        } else {
+                            alert('Senha incorreta!');
+                            setSenhaDigitada('');
+                        }
                     } else {
-                        alert('Senha incorreta!');
-                        setSenhaDigitada('');
+                        if (senhaDigitada === senhaSalva) {
+                            const hashMigrado = await gerarHashSenha(senhaDigitada);
+                            localStorage.setItem('meu_financeiro_senha', hashMigrado);
+                            setSenhaSalva(hashMigrado);
+                            setAutenticado(true);
+                            setSenhaDigitada('');
+                        } else {
+                            alert('Senha incorreta!');
+                            setSenhaDigitada('');
+                        }
                     }
                 }
             };
@@ -284,45 +598,128 @@
                     return;
                 }
 
-                if (confirm(`⚠️ ATENÇÃO: Você está prestes a excluir TODOS os ${itensDoAno.length} lançamentos do ano de ${anoParaLimpar}.\n\nEssa ação NÃO pode ser desfeita. Tem certeza absoluta?`)) {
+                if (confirm(`ATENÇÃO: Você está prestes a excluir TODOS os ${itensDoAno.length} lançamentos do ano de ${anoParaLimpar}.\n\nEssa ação NÃO pode ser desfeita. Tem certeza absoluta?`)) {
                     setLancamentos(lancamentos.filter(item => !(item.data && item.data.startsWith(anoParaLimpar))));
                     alert(`Histórico de ${anoParaLimpar} apagado com sucesso!`);
                     setExibirModalLimpar(false);
                 }
             };
 
-            const duplicarRecorrenciaProximoAno = () => {
-                const proximoAno = parseInt(anoVigente, 10) + 1;
-                const recorrentesAnoAtual = lancamentos.filter(i => i.recorrente && i.data.startsWith(anoVigente));
+            const abrirModalDuplicarTodos = () => {
+                const recorrentesAnoAtual = lancamentos.filter(i => i.recorrente && i.data && i.data.startsWith(anoVigente));
 
                 if (recorrentesAnoAtual.length === 0) {
-                    alert('Nenhum lançamento recorrente encontrado no ano atual.');
+                    alert(`Nenhum lançamento recorrente encontrado em ${anoVigente}.`);
                     return;
                 }
 
-                if (!confirm(`Duplicar recorrências de ${anoVigente} para ${proximoAno}?`)) return;
+                const proximoAno = String(parseInt(anoVigente, 10) + 1);
+                setModalDuplicacao({
+                    modo: 'todos',
+                    itemBase: null,
+                    anoDestino: proximoAno,
+                    mesesSelecionados: [].concat(TODOS_MESES_NUM)
+                });
+            };
+
+            const abrirModalDuplicarItem = (item) => {
+                const anoDoItem = item.data ? parseInt(item.data.split('-')[0], 10) : parseInt(anoVigente, 10);
+                const proximoAno = String(anoDoItem + 1);
+                setModalDuplicacao({
+                    modo: 'unico',
+                    itemBase: item,
+                    anoDestino: proximoAno,
+                    mesesSelecionados: [].concat(TODOS_MESES_NUM)
+                });
+            };
+
+            const alternarMesModalDuplicacao = (mesNum) => {
+                setModalDuplicacao(prev => {
+                    if (!prev) return null;
+                    const jaExiste = prev.mesesSelecionados.includes(mesNum);
+                    const atualizados = jaExiste
+                        ? prev.mesesSelecionados.filter(m => m !== mesNum)
+                        : prev.mesesSelecionados.concat(mesNum).sort();
+                    return Object.assign({}, prev, { mesesSelecionados: atualizados });
+                });
+            };
+
+            const alternarTodosMesesModalDuplicacao = () => {
+                setModalDuplicacao(prev => {
+                    if (!prev) return null;
+                    const todosMarcados = prev.mesesSelecionados.length === 12;
+                    return Object.assign({}, prev, {
+                        mesesSelecionados: todosMarcados ? [] : [].concat(TODOS_MESES_NUM)
+                    });
+                });
+            };
+
+            const confirmarDuplicacao = (ev) => {
+                ev.preventDefault();
+                if (!modalDuplicacao) return;
+
+                const anoDestStr = String(modalDuplicacao.anoDestino || '').trim();
+                if (!/^\d{4}$/.test(anoDestStr)) {
+                    alert('Informe um ano válido com 4 dígitos.');
+                    return;
+                }
+
+                if (modalDuplicacao.mesesSelecionados.length === 0) {
+                    alert('Selecione pelo menos um mês para duplicar.');
+                    return;
+                }
+
+                let seriesBase = [];
+                if (modalDuplicacao.modo === 'unico' && modalDuplicacao.itemBase) {
+                    seriesBase = [modalDuplicacao.itemBase];
+                } else {
+                    const recorrentesAno = lancamentos.filter(i => i.recorrente && i.data && i.data.startsWith(anoVigente));
+                    const mapaSeries = new Map();
+                    recorrentesAno.forEach(item => {
+                        const chave = `${(item.descricao || '').trim().toLowerCase()}|${item.tipo}|${item.categoria}`;
+                        if (!mapaSeries.has(chave) || item.data > mapaSeries.get(chave).data) {
+                            mapaSeries.set(chave, item);
+                        }
+                    });
+                    seriesBase = Array.from(mapaSeries.values());
+                }
 
                 let novosItens = [].concat(lancamentos);
                 let contador = 0;
 
-                recorrentesAnoAtual.forEach(item => {
-                    const partesData = item.data.split('-');
-                    const mesDia = `${partesData[1]}-${partesData[2] || '01'}`;
-                    const novaDataProximoAno = `${proximoAno}-${mesDia}`;
+                seriesBase.forEach(modelo => {
+                    const diaPreferencial = (modelo.data && modelo.data.split('-')[2]) || '01';
+                    modalDuplicacao.mesesSelecionados.forEach(mesNum => {
+                        const novaData = montarDataNoMesPreservandoDia(anoDestStr, mesNum, diaPreferencial);
+                        const chaveMesDestino = `${anoDestStr}-${mesNum}`;
 
-                    const jaExiste = novosItens.some(i => i.descricao === item.descricao && i.data === novaDataProximoAno);
-                    if (!jaExiste) {
-                        novosItens.push(Object.assign({}, item, {
-                            id: Date.now() + Math.random(),
-                            data: novaDataProximoAno,
-                            status: 'pendente'
-                        }));
-                        contador++;
-                    }
+                        const jaExisteNoMes = novosItens.some(item =>
+                            item.recorrente &&
+                            (item.descricao || '').trim().toLowerCase() === (modelo.descricao || '').trim().toLowerCase() &&
+                            item.tipo === modelo.tipo &&
+                            item.data &&
+                            item.data.startsWith(chaveMesDestino)
+                        );
+
+                        if (!jaExisteNoMes) {
+                            novosItens.push(Object.assign({}, modelo, {
+                                id: Date.now() + Math.random(),
+                                data: novaData,
+                                status: 'pendente'
+                            }));
+                            contador++;
+                        }
+                    });
                 });
 
                 setLancamentos(novosItens);
-                alert(`${contador} itens duplicados para ${proximoAno}!`);
+                setModalDuplicacao(null);
+
+                if (contador === 0) {
+                    alert(`Todos os lançamentos selecionados já existiam em ${anoDestStr}.`);
+                } else {
+                    alert(`${contador} ${contador === 1 ? 'lançamento duplicado' : 'lançamentos duplicados'} para ${anoDestStr}!`);
+                }
             };
 
             const [editandoItem, setEditandoItem] = React.useState(null);
@@ -421,7 +818,7 @@
                             id: row.ID || (Date.now() + i),
                             data: converterDataDoExcel(row.Data || '2026-01-01'),
                             tipo: String(row.Tipo || 'despesa').toLowerCase(),
-                            categoria: String(row.Categoria || 'Outros'),
+                            categoria: String(row.Categoria || 'Outros').trim() || 'Outros',
                             descricao: String(row.Descrição || row.Descricao || 'Sem descrição'),
                             valor: parseFloat(row.Valor) || 0,
                             status: String(row.Status || 'pendente').toLowerCase(),
@@ -429,8 +826,13 @@
                         }));
 
                         if (confirm(`Deseja importar/restaurar ${novosImportados.length} lançamentos do Excel?`)) {
-                            setLancamentos(novosImportados);
-                            alert('Dados importados com sucesso!');
+                            const salvo = persistirLancamentosComSeguranca(novosImportados);
+                            if (salvo) {
+                                setLancamentos(novosImportados);
+                                const catsImportadas = novosImportados.map(item => item.categoria);
+                                setCategorias(prev => unificarCategorias(prev, catsImportadas));
+                                alert('Dados importados com sucesso!');
+                            }
                         }
                     } catch (err) {
                         alert('Erro ao processar o arquivo do Excel.');
@@ -447,6 +849,92 @@
             const [novaData, setNovaData] = React.useState(mesAtual + '-01');
             const [novoRecorrente, setNovoRecorrente] = React.useState(false);
 
+            // Ações de gerenciamento de categorias
+            const adicionarNovaCategoria = (ev) => {
+                ev.preventDefault();
+                const nomeLimpo = nomeNovaCategoria.trim();
+                if (!nomeLimpo) return;
+
+                const jaExiste = categorias.some(c => c.toLowerCase() === nomeLimpo.toLowerCase());
+                if (jaExiste) {
+                    alert('Essa categoria já existe na lista.');
+                    return;
+                }
+
+                setCategorias(prev => prev.concat(nomeLimpo));
+                setNovaCategoria(nomeLimpo);
+                if (editandoItem) setEditCategoria(nomeLimpo);
+                setNomeNovaCategoria('');
+            };
+
+            const iniciarRenomearCategoria = (cat) => {
+                setCategoriaEmEdicao(cat);
+                setNovoNomeCategoriaEdicao(cat);
+            };
+
+            const salvarRenomearCategoria = (ev) => {
+                ev.preventDefault();
+                if (!categoriaEmEdicao) return;
+                const novoNome = novoNomeCategoriaEdicao.trim();
+                if (!novoNome) return;
+
+                if (novoNome.toLowerCase() !== categoriaEmEdicao.toLowerCase()) {
+                    const duplicada = categorias.some(c => c.toLowerCase() === novoNome.toLowerCase());
+                    if (duplicada) {
+                        alert('Já existe outra categoria com esse nome.');
+                        return;
+                    }
+                }
+
+                setCategorias(prev => prev.map(c => (c === categoriaEmEdicao ? novoNome : c)));
+                setLancamentos(prev => prev.map(item =>
+                    item.categoria === categoriaEmEdicao
+                        ? Object.assign({}, item, { categoria: novoNome })
+                        : item
+                ));
+
+                if (novaCategoria === categoriaEmEdicao) setNovaCategoria(novoNome);
+                if (editCategoria === categoriaEmEdicao) setEditCategoria(novoNome);
+
+                setCategoriaEmEdicao(null);
+                setNovoNomeCategoriaEdicao('');
+            };
+
+            const excluirCategoria = (cat) => {
+                if (categorias.length <= 1) {
+                    alert('É necessário manter pelo menos uma categoria cadastrada.');
+                    return;
+                }
+
+                const vinculados = lancamentos.filter(item => item.categoria === cat).length;
+                const categoriaDestino = categorias.find(c => c.toLowerCase() === 'outros' && c !== cat)
+                    || categorias.find(c => c !== cat)
+                    || 'Outros';
+
+                const mensagem = vinculados > 0
+                    ? `Excluir a categoria "${cat}"?\n\nOs ${vinculados} ${vinculados === 1 ? 'lançamento vinculado será movido' : 'lançamentos vinculados serão movidos'} para "${categoriaDestino}".`
+                    : `Deseja excluir a categoria "${cat}"?`;
+
+                if (!confirm(mensagem)) return;
+
+                const restantes = categorias.filter(c => c !== cat);
+                const listaFinal = restantes.includes(categoriaDestino) ? restantes : restantes.concat(categoriaDestino);
+
+                setCategorias(listaFinal);
+
+                if (vinculados > 0) {
+                    setLancamentos(prev => prev.map(item =>
+                        item.categoria === cat
+                            ? Object.assign({}, item, { categoria: categoriaDestino })
+                            : item
+                    ));
+                }
+
+                if (novaCategoria === cat) setNovaCategoria(listaFinal[0] || categoriaDestino);
+                if (editCategoria === cat) setEditCategoria(listaFinal[0] || categoriaDestino);
+                if (categoriaEmEdicao === cat) setCategoriaEmEdicao(null);
+            };
+
             React.useEffect(() => {
                 setNovaData(prev => {
                     const dia = (prev && prev.split('-')[2]) ? prev.split('-')[2] : '01';
@@ -458,9 +946,26 @@
                 ev.preventDefault();
                 if (!novaDescricao || !novoValor) return;
 
+                const descNormalizada = novaDescricao.trim().toLowerCase();
+                const mesInicial = novaData.slice(0, 7);
+
+                if (novoRecorrente) {
+                    const jaExisteInicial = lancamentos.some(item =>
+                        item.recorrente &&
+                        (item.descricao || '').trim().toLowerCase() === descNormalizada &&
+                        item.tipo === novoTipo &&
+                        item.data &&
+                        item.data.startsWith(mesInicial)
+                    );
+                    if (jaExisteInicial) {
+                        alert(`Já existe um lançamento recorrente "${novaDescricao}" em ${mesInicial}.`);
+                        return;
+                    }
+                }
+
                 const novoItem = {
                     id: Date.now(),
-                    descricao: novaDescricao,
+                    descricao: novaDescricao.trim(),
                     valor: parseFloat(novoValor),
                     tipo: novoTipo,
                     categoria: novaCategoria,
@@ -470,33 +975,48 @@
                 };
 
                 let novosDados = [novoItem].concat(lancamentos);
+                let mesesIgnorados = 0;
 
                 if (novoRecorrente) {
-                    let partes = novaData.split('-');
-                    let ano = parseInt(partes[0], 10);
-                    let mes = parseInt(partes[1], 10);
-                    let dia = partes[2] || '01';
+                    const partes = novaData.split('-');
+                    const anoCadastro = parseInt(partes[0], 10);
+                    const mesCadastro = parseInt(partes[1], 10);
+                    const diaPreferencial = partes[2] || '01';
 
-                    for (let i = 1; i <= 11; i++) {
-                        mes += 1;
-                        if (mes > 12) {
-                            mes = 1;
-                            ano += 1;
-                        }
+                    let idx = 1;
+                    for (let mes = mesCadastro + 1; mes <= 12; mes++) {
                         const mesStr = String(mes).padStart(2, '0');
-                        const proximaData = `${ano}-${mesStr}-${dia}`;
-                        
+                        const chaveMes = `${anoCadastro}-${mesStr}`;
+                        const jaExisteNoMes = novosDados.some(item =>
+                            item.recorrente &&
+                            (item.descricao || '').trim().toLowerCase() === descNormalizada &&
+                            item.tipo === novoTipo &&
+                            item.data &&
+                            item.data.startsWith(chaveMes)
+                        );
+
+                        if (jaExisteNoMes) {
+                            mesesIgnorados++;
+                            continue;
+                        }
+
+                        const proximaData = montarDataNoMesPreservandoDia(anoCadastro, mesStr, diaPreferencial);
                         novosDados.push(Object.assign({}, novoItem, {
-                            id: Date.now() + i,
+                            id: Date.now() + idx,
                             data: proximaData
                         }));
+                        idx++;
                     }
                 }
 
                 setLancamentos(novosDados);
                 setNovaDescricao('');
                 setNovoValor('');
-                alert('Adicionado com sucesso!');
+                if (mesesIgnorados > 0) {
+                    alert(`Adicionado com sucesso! (${mesesIgnorados} ${mesesIgnorados === 1 ? 'mês já existente foi ignorado' : 'meses já existentes foram ignorados'})`);
+                } else {
+                    alert('Adicionado com sucesso!');
+                }
             };
 
             const renderizarGraficoPizzaCircular = (listaItens, tipoFiltro) => {
@@ -504,7 +1024,7 @@
                 const total = itensFiltrados.reduce((acc, i) => acc + Number(i.valor), 0);
 
                 if (total === 0) {
-                    return e('p', { className: 'text-xs text-gray-400 text-center py-4' }, `Nenhum registro de ${tipoFiltro}.`);
+                    return e('p', { className: 'text-xs text-slate-400 text-center py-6' }, `Nenhum registro de ${tipoFiltro} no período.`);
                 }
 
                 const porCategoria = itensFiltrados.reduce((acc, i) => {
@@ -514,8 +1034,8 @@
                 }, {});
 
                 const coresHex = tipoFiltro === 'despesa' 
-                    ? ['#f43f5e', '#f59e0b', '#8b5cf6', '#6366f1', '#ec4899', '#dc2626', '#f97316', '#eab308', '#14b8a6']
-                    : ['#10b981', '#3b82f6', '#06b6d4', '#047857', '#2563eb'];
+                    ? ['#EC7000', '#002D5A', '#E11D48', '#0284C7', '#7C3AED', '#D97706', '#0D9488', '#4F46E5', '#64748B', '#16A34A', '#9333EA']
+                    : ['#059669', '#002D5A', '#EC7000', '#0284C7', '#0D9488', '#4F46E5'];
 
                 let dadosArray = Object.entries(porCategoria).map(([cat, val]) => ({
                     cat,
@@ -537,26 +1057,26 @@
                     background: `conic-gradient(${fatiasGradient.join(', ')})`
                 };
 
-                return e('div', { className: 'flex flex-col items-center space-y-4 py-2' },
+                return e('div', { className: 'flex flex-col items-center space-y-4 py-1' },
                     e('div', { 
                         style: estiloConic, 
-                        className: 'w-48 h-48 rounded-full shadow-md border-2 border-white relative flex items-center justify-center' 
+                        className: 'w-44 h-44 rounded-full shadow-sm ring-4 ring-slate-100 relative flex items-center justify-center' 
                     },
-                        e('div', { className: 'w-28 h-28 bg-white rounded-full shadow-inner flex flex-col items-center justify-center p-1 text-center' },
-                            e('span', { className: 'text-[10px] text-gray-400 font-semibold uppercase' }, 'Total'),
-                            e('span', { className: `text-xs font-bold ${tipoFiltro === 'despesa' ? 'text-rose-600' : 'text-emerald-600'}` }, formatarMoeda(total))
+                        e('div', { className: 'w-28 h-28 bg-white rounded-full flex flex-col items-center justify-center p-2 text-center shadow-inner' },
+                            e('span', { className: 'text-[10px] text-slate-400 font-semibold uppercase tracking-wider' }, 'Total'),
+                            e('span', { className: `text-xs font-extrabold tabular-nums mt-0.5 ${tipoFiltro === 'despesa' ? 'text-rose-600' : 'text-emerald-600'}` }, formatarMoeda(total))
                         )
                     ),
-                    e('div', { className: 'w-full space-y-1.5 pt-1 text-xs' },
+                    e('div', { className: 'w-full space-y-1.5 text-xs' },
                         dadosLegenda.map(item => 
-                            e('div', { key: item.cat, className: 'flex items-center justify-between bg-gray-50 p-2 rounded-lg border border-gray-100' },
-                                e('div', { className: 'flex items-center gap-2 truncate' },
-                                    e('span', { style: { backgroundColor: item.cor }, className: 'w-3 h-3 rounded-full shrink-0' }),
-                                    e('span', { className: 'text-gray-700 font-medium truncate' }, item.cat)
+                            e('div', { key: item.cat, className: 'flex items-center justify-between bg-slate-50/90 hover:bg-slate-100/80 px-3 py-2 rounded-xl border border-slate-200/70 transition' },
+                                e('div', { className: 'flex items-center gap-2.5 min-w-0' },
+                                    e('span', { style: { backgroundColor: item.cor }, className: 'w-2.5 h-2.5 rounded-full shrink-0' }),
+                                    e('span', { className: 'text-slate-700 font-semibold truncate' }, item.cat)
                                 ),
-                                e('div', { className: 'text-right shrink-0 ml-2' },
-                                    e('span', { className: 'font-bold text-gray-900 mr-2' }, formatarMoeda(item.val)),
-                                    e('span', { className: 'text-[11px] text-gray-500 bg-gray-200 px-1.5 py-0.5 rounded' }, `${item.percentual.toFixed(1)}%`)
+                                e('div', { className: 'flex items-center gap-2 shrink-0 ml-2 tabular-nums' },
+                                    e('span', { className: 'font-bold text-slate-900' }, formatarMoeda(item.val)),
+                                    e('span', { className: 'text-[10px] font-bold text-slate-600 bg-white border border-slate-200 px-1.5 py-0.5 rounded-md' }, `${item.percentual.toFixed(1)}%`)
                                 )
                             )
                         )
@@ -565,271 +1085,345 @@
             };
 
             if (!autenticado) {
-                return e('div', { className: 'max-w-md mx-auto bg-white min-h-screen p-6 flex flex-col justify-center items-center shadow-lg' },
-                    e('div', { className: 'w-full max-w-sm bg-gray-50 p-6 rounded-2xl border border-gray-200 shadow-sm space-y-4 text-center' },
-                        
-                        e('div', { className: 'w-28 h-28 mx-auto rounded-[2rem] overflow-hidden shadow-inner bg-white flex items-center justify-center' },
+                return e('div', { className: 'min-h-screen bg-[#F2F4F8] flex flex-col justify-center items-center p-5' },
+                    e('div', { className: 'w-full max-w-sm bg-white p-7 rounded-3xl border border-slate-200/90 shadow-card space-y-5 text-center' },
+                        e('div', { className: 'w-24 h-24 mx-auto rounded-3xl overflow-hidden bg-navy-900/5 border border-navy-900/15 flex items-center justify-center shadow-sm' },
                             e('img', { 
                                 src: 'Logo.png', 
                                 alt: 'Logo Minhas Finanças', 
                                 className: 'w-full h-full object-cover p-1',
                                 onError: (ev) => { 
                                     ev.target.style.display = 'none'; 
-                                    ev.target.parentNode.innerHTML = '<span class="text-4xl">🔐</span>'; 
+                                    ev.target.parentNode.innerHTML = '<div class="text-brand-600"><svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>'; 
                                 }
                             })
                         ),
-
-                        e('h2', { className: 'text-xl font-bold text-blue-600' }, 'Minhas Finanças'),
-                        e('p', { className: 'text-xs text-gray-500' }, !senhaSalva ? 'Defina uma senha de acesso:' : 'Digite sua senha para desbloquear:'),
-                        e('form', { onSubmit: handleAutenticacao, className: 'space-y-3' },
+                        e('div', { className: 'space-y-1' },
+                            e('h2', { className: 'text-xl font-extrabold tracking-tight text-navy-900' }, 'Minhas Finanças'),
+                            e('p', { className: 'text-xs text-slate-500 font-medium' }, !senhaSalva ? 'Crie uma senha para proteger seus dados locais' : 'Digite sua senha para acessar sua conta')
+                        ),
+                        e('form', { onSubmit: handleAutenticacao, className: 'space-y-3.5' },
                             e('input', {
                                 type: 'password',
                                 placeholder: '••••••••',
                                 value: senhaDigitada,
                                 onChange: (ev) => setSenhaDigitada(ev.target.value),
-                                className: 'w-full p-3 border rounded-xl text-center text-lg tracking-widest bg-white outline-none focus:border-blue-500',
+                                className: 'w-full px-4 py-3 border border-slate-300 rounded-xl text-center text-lg font-bold tracking-[0.35em] bg-slate-50/60 focus:bg-white outline-none focus:border-brand-600 focus:ring-4 focus:ring-brand-600/15 transition',
                                 required: true,
                                 autoFocus: true
                             }),
-                            e('button', { type: 'submit', className: 'w-full bg-blue-600 text-white py-3 rounded-xl font-semibold text-sm hover:bg-blue-700 shadow transition flex items-center justify-center gap-2' },
-                                '✨ ', !senhaSalva ? 'Criar Senha e Entrar' : 'Desbloquear'
+                            e('button', { type: 'submit', className: 'w-full bg-brand-600 text-white py-3 rounded-xl font-bold text-sm hover:bg-brand-700 active:scale-[0.99] shadow-sm transition flex items-center justify-center gap-2' },
+                                e(Icone, { nome: 'shield', className: 'w-4 h-4' }),
+                                !senhaSalva ? 'Cadastrar Senha e Entrar' : 'Desbloquear'
                             )
                         ),
-                        senhaSalva && e('button', { onClick: resetarApp, className: 'text-[11px] text-rose-500 hover:underline pt-2 block mx-auto' }, 'Esqueci a senha / Resetar App')
+                        senhaSalva && e('button', { onClick: resetarApp, className: 'text-[11px] font-semibold text-navy-800 hover:text-brand-600 hover:underline pt-1 block mx-auto transition' }, 'Esqueci a senha / Resetar App')
                     )
                 );
             }
 
-            return e('div', { className: 'max-w-md mx-auto bg-white min-h-screen shadow-lg flex flex-col justify-between pb-20 relative' },
-                e('header', { className: 'bg-blue-600 text-white p-4 sticky top-0 z-10 shadow-md' },
-                    e('div', { className: 'flex justify-between items-center mb-1' },
-                        e('div', { className: 'flex items-center gap-2' },
-                            e('span', { className: 'text-lg' }, '📊'),
-                            e('h1', { className: 'text-lg font-bold' }, 'Minhas Finanças')
+            return e('div', { className: 'max-w-md mx-auto bg-[#F2F4F8] min-h-screen sm:border-x sm:border-slate-200/80 flex flex-col justify-between pb-safe relative' },
+                e('header', { className: 'bg-navy-900 text-white px-4 pt-3.5 pb-4 sticky top-0 z-10 shadow-sm border-b-2 border-brand-600' },
+                    e('div', { className: 'flex justify-between items-center' },
+                        e('div', { className: 'flex items-center gap-2.5' },
+                            e('div', { className: 'w-9 h-9 rounded-xl bg-brand-600 text-white flex items-center justify-center shadow-sm' },
+                                e(Icone, { nome: 'wallet', className: 'w-4 h-4 text-white' })
+                            ),
+                            e('div', null,
+                                e('h1', { className: 'text-base font-extrabold tracking-tight leading-none' }, 'Minhas Finanças'),
+                                e('p', { className: 'text-[11px] text-slate-300 font-medium mt-0.5' }, 'Controle financeiro pessoal')
+                            )
                         ),
-                        e('div', { className: 'flex items-center gap-2' },
+                        e('div', { className: 'flex items-center gap-1.5' },
                             e('input', {
                                 type: 'month',
                                 value: mesAtual,
                                 onChange: (ev) => setMesAtual(ev.target.value),
-                                className: 'bg-blue-700 text-white px-2 py-1 rounded text-sm border border-blue-500 outline-none'
+                                className: 'bg-navy-800 hover:bg-navy-950 text-white px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-white/15 outline-none focus:ring-2 focus:ring-brand-500 transition tabular-nums'
                             }),
-                            e('button', { onClick: () => setAutenticado(false), className: 'text-xs bg-blue-700 hover:bg-blue-800 p-1.5 rounded transition', title: 'Bloquear App' }, '🔒')
+                            e('button', { 
+                                onClick: () => setAutenticado(false), 
+                                className: 'bg-navy-800 hover:bg-brand-600 text-white p-2 rounded-xl border border-white/15 transition', 
+                                title: 'Bloquear App' 
+                            }, e(Icone, { nome: 'lock', className: 'w-4 h-4' }))
                         )
                     )
                 ),
                 e('main', { className: 'p-4 flex-1 space-y-4' },
                     abaAtiva === 'dashboard' && e('div', { className: 'space-y-4' },
                         e('div', { className: 'grid grid-cols-1 gap-3' },
-                            e('div', { className: 'bg-blue-50 border border-blue-200 p-4 rounded-xl shadow-sm flex items-center justify-between' },
+                            e('div', { className: 'bg-white border border-slate-200/80 p-4 rounded-2xl shadow-card flex items-center justify-between' },
                                 e('div', null,
-                                    e('p', { className: 'text-xs text-blue-600 font-semibold uppercase flex items-center gap-1.5' }, '📥 Receitas (Mês)'),
-                                    e('p', { className: 'text-2xl font-bold text-blue-700 mt-0.5' }, formatarMoeda(totalReceitasMes))
+                                    e('p', { className: 'text-[11px] text-slate-500 font-bold uppercase tracking-wider' }, 'Receitas do Mês'),
+                                    e('p', { className: 'text-2xl font-extrabold text-navy-900 mt-1 tabular-nums' }, formatarMoeda(totalReceitasMes))
                                 ),
-                                e('span', { className: 'text-2xl opacity-80' }, '💰')
+                                e('div', { className: 'w-11 h-11 rounded-2xl bg-navy-900/10 text-navy-900 flex items-center justify-center shrink-0' },
+                                    e(Icone, { nome: 'arrowUpRight', className: 'w-5 h-5' })
+                                )
                             ),
-                            e('div', { className: 'bg-amber-50 border border-amber-200 p-4 rounded-xl shadow-sm flex items-center justify-between' },
+                            e('div', { className: 'bg-white border border-slate-200/80 p-4 rounded-2xl shadow-card flex items-center justify-between' },
                                 e('div', null,
-                                    e('p', { className: 'text-xs text-amber-600 font-semibold uppercase flex items-center gap-1.5' }, '⏳ Contas Pendentes'),
-                                    e('p', { className: 'text-2xl font-bold text-amber-700 mt-0.5' }, formatarMoeda(contasPendentes))
+                                    e('p', { className: 'text-[11px] text-slate-500 font-bold uppercase tracking-wider' }, 'Contas Pendentes'),
+                                    e('p', { className: 'text-2xl font-extrabold text-brand-600 mt-1 tabular-nums' }, formatarMoeda(contasPendentes))
                                 ),
-                                e('span', { className: 'text-2xl opacity-80' }, '⏰')
+                                e('div', { className: 'w-11 h-11 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0' },
+                                    e(Icone, { nome: 'clock', className: 'w-5 h-5' })
+                                )
                             ),
-                            e('div', { className: `border p-4 rounded-xl shadow-sm flex items-center justify-between ${disponivelFim >= 0 ? 'bg-emerald-50 border-emerald-200' : 'bg-rose-50 border-rose-200'}` },
+                            e('div', { className: `bg-white border p-4 rounded-2xl shadow-card flex items-center justify-between ${disponivelFim >= 0 ? 'border-emerald-200/90' : 'border-rose-200/90'}` },
                                 e('div', null,
-                                    e('p', { className: `text-xs font-semibold uppercase flex items-center gap-1.5 ${disponivelFim >= 0 ? 'text-emerald-600' : 'text-rose-600'}` }, '💡 Disponível (Projetado)'),
-                                    e('p', { className: `text-2xl font-bold mt-0.5 ${disponivelFim >= 0 ? 'text-emerald-700' : 'text-rose-700'}` }, formatarMoeda(disponivelFim))
+                                    e('p', { className: 'text-[11px] text-slate-500 font-bold uppercase tracking-wider' }, 'Disponível Projetado'),
+                                    e('p', { className: `text-2xl font-extrabold mt-1 tabular-nums ${disponivelFim >= 0 ? 'text-emerald-600' : 'text-rose-600'}` }, formatarMoeda(disponivelFim))
                                 ),
-                                e('span', { className: 'text-2xl opacity-80' }, disponivelFim >= 0 ? '🎯' : '⚠️')
+                                e('div', { className: `w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${disponivelFim >= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}` },
+                                    e(Icone, { nome: disponivelFim >= 0 ? 'check' : 'arrowDownRight', className: 'w-5 h-5' })
+                                )
                             )
                         ),
-                        e('div', { className: 'bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-2' },
-                            e('h3', { className: 'text-xs font-bold text-gray-700 uppercase text-center flex items-center justify-center gap-1.5' }, '📈 Despesas por Categoria', `(${mesAtual})`),
+                        e('div', { className: 'bg-white p-4 rounded-2xl border border-slate-200/80 shadow-card space-y-3' },
+                            e('div', { className: 'flex items-center justify-between' },
+                                e('h3', { className: 'text-xs font-bold text-navy-900 uppercase tracking-wider' }, 'Despesas por Categoria'),
+                                e('span', { className: 'text-[11px] font-semibold text-navy-900 bg-brand-50 border border-brand-200/60 px-2 py-0.5 rounded-md tabular-nums' }, mesAtual)
+                            ),
                             renderizarGraficoPizzaCircular(lancamentosDoMes, 'despesa')
                         ),
-                        e('div', { className: 'bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-3' },
-                            e('h3', { className: 'text-sm font-bold text-gray-700 flex items-center gap-1.5' }, '➕ Novo Lançamento'),
+                        e('div', { className: 'bg-white p-4 rounded-2xl border border-slate-200/80 shadow-card space-y-3.5' },
+                            e('div', { className: 'flex items-center justify-between' },
+                                e('div', { className: 'flex items-center gap-2' },
+                                    e('span', { className: 'w-6 h-6 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center' },
+                                        e(Icone, { nome: 'plus', className: 'w-3.5 h-3.5' })
+                                    ),
+                                    e('h3', { className: 'text-sm font-extrabold text-navy-900' }, 'Novo Lançamento')
+                                ),
+                                e('button', {
+                                    type: 'button',
+                                    onClick: () => { setCategoriaEmEdicao(null); setExibirModalCategorias(true); },
+                                    className: 'text-[11px] font-bold text-navy-900 bg-slate-100 hover:bg-brand-50 hover:text-brand-600 px-2.5 py-1 rounded-lg transition flex items-center gap-1'
+                                },
+                                    e(Icone, { nome: 'tag', className: 'w-3 h-3' }),
+                                    'Categorias'
+                                )
+                            ),
                             e('form', { onSubmit: adicionarLancamento, className: 'space-y-3' },
                                 e('input', {
                                     type: 'text',
                                     placeholder: 'Descrição (ex: Supermercado)',
                                     value: novaDescricao,
                                     onChange: (ev) => setNovaDescricao(ev.target.value),
-                                    className: 'w-full p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-blue-500',
+                                    className: 'w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 transition',
                                     required: true
                                 }),
-                                e('div', { className: 'grid grid-cols-2 gap-2' },
+                                e('div', { className: 'grid grid-cols-2 gap-2.5' },
                                     e('input', {
                                         type: 'number',
                                         step: '0.01',
                                         placeholder: 'Valor R$',
                                         value: novoValor,
                                         onChange: (ev) => setNovoValor(ev.target.value),
-                                        className: 'p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-blue-500',
+                                        className: 'px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 transition tabular-nums',
                                         required: true
                                     }),
                                     e('select', {
                                         value: novoTipo,
                                         onChange: (ev) => setNovoTipo(ev.target.value),
-                                        className: 'p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-blue-500'
+                                        className: 'px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition'
                                     },
                                         e('option', { value: 'despesa' }, 'Despesa'),
                                         e('option', { value: 'receita' }, 'Receita')
                                     )
                                 ),
-                                e('div', { className: 'grid grid-cols-2 gap-2' },
+                                e('div', { className: 'grid grid-cols-2 gap-2.5' },
                                     e('select', {
                                         value: novaCategoria,
                                         onChange: (ev) => setNovaCategoria(ev.target.value),
-                                        className: 'p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-blue-500'
+                                        className: 'px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition'
                                     },
-                                        LISTA_CATEGORIAS.map(cat => e('option', { key: cat, value: cat }, cat))
+                                        categorias.map(cat => e('option', { key: cat, value: cat }, cat))
                                     ),
                                     e('input', {
                                         type: 'date',
                                         value: novaData,
                                         onChange: (ev) => setNovaData(ev.target.value),
-                                        className: 'p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-blue-500'
+                                        className: 'px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition tabular-nums'
                                     })
                                 ),
-                                e('div', { className: 'flex items-center gap-2 pt-1' },
+                                e('label', { htmlFor: 'recorrente', className: 'flex items-center gap-2.5 pt-1 cursor-pointer select-none' },
                                     e('input', {
                                         type: 'checkbox',
                                         id: 'recorrente',
                                         checked: novoRecorrente,
                                         onChange: (ev) => setNovoRecorrente(ev.target.checked),
-                                        className: 'w-4 h-4 text-blue-600 rounded'
+                                        className: 'w-4 h-4 accent-brand-600 border-slate-300 rounded'
                                     }),
-                                    e('label', { htmlFor: 'recorrente', className: 'text-xs text-gray-600 font-medium' }, '🔁 Repetir todo mês (Recorrente)')
+                                    e('span', { className: 'text-xs text-slate-600 font-semibold' }, `Repetir todo mês (até Dez/${(novaData || mesAtual).slice(0, 4)})`)
                                 ),
-                                e('button', { type: 'submit', className: 'w-full bg-blue-600 text-white py-2.5 rounded-lg font-semibold text-sm hover:bg-blue-700 transition shadow-sm' }, '💾 Salvar Lançamento')
+                                e('button', { type: 'submit', className: 'w-full bg-brand-600 text-white py-3 rounded-xl font-bold text-sm hover:bg-brand-700 active:scale-[0.99] transition shadow-sm' }, 'Salvar Lançamento')
                             )
                         ),
-                        e('div', { className: 'bg-gray-100 p-3.5 rounded-xl border border-gray-200 text-center space-y-2' },
-                            e('p', { className: 'text-xs font-semibold text-gray-700 flex items-center justify-center gap-1.5' }, '📂 Backup e Segurança (Excel .xlsx)'),
-                            
-                            // AQUI ESTÃO OS 3 BOTÕES LADO A LADO
-                            e('div', { className: 'flex gap-2' },
-                                e('button', { onClick: exportarExcel, className: 'flex-1 bg-emerald-600 text-white py-2 rounded-lg text-xs font-semibold hover:bg-emerald-700 transition flex items-center justify-center gap-1' }, '📥 Baixar'),
-                                e('label', { className: 'flex-1 bg-blue-600 text-white py-2 rounded-lg text-xs font-semibold hover:bg-blue-700 cursor-pointer text-center transition flex items-center justify-center gap-1' },
-                                    '📤 Restaurar',
+                        e('div', { className: 'bg-white p-4 rounded-2xl border border-slate-200/80 shadow-card space-y-3' },
+                            e('div', { className: 'flex items-center justify-between' },
+                                e('p', { className: 'text-xs font-bold text-navy-900 uppercase tracking-wider' }, 'Backup Excel (.xlsx)'),
+                                e('span', { className: 'text-[10px] font-semibold text-slate-400' }, 'OneDrive • Drive • Excel')
+                            ),
+                            e('div', { className: 'grid grid-cols-3 gap-2' },
+                                e('button', { onClick: exportarExcel, className: 'bg-emerald-600 text-white py-2.5 px-2 rounded-xl text-xs font-bold hover:bg-emerald-700 transition flex items-center justify-center gap-1.5 shadow-sm' },
+                                    e(Icone, { nome: 'download', className: 'w-3.5 h-3.5 shrink-0' }),
+                                    'Baixar'
+                                ),
+                                e('label', { className: 'bg-navy-900 text-white py-2.5 px-2 rounded-xl text-xs font-bold hover:bg-navy-800 cursor-pointer text-center transition flex items-center justify-center gap-1.5 shadow-sm' },
+                                    e(Icone, { nome: 'upload', className: 'w-3.5 h-3.5 shrink-0' }),
+                                    'Restaurar',
                                     e('input', { type: 'file', accept: '.xlsx, .xls', onChange: importarExcel, className: 'hidden' })
                                 ),
                                 e('button', { 
                                     onClick: () => { setAnoParaLimpar(anoVigente); setExibirModalLimpar(true); }, 
-                                    className: 'flex-1 bg-rose-600 text-white py-2 rounded-lg text-xs font-semibold hover:bg-rose-700 transition flex items-center justify-center gap-1' 
-                                }, '🧹 Limpar')
-                            ),
-                            
-                            e('p', { className: 'text-[10px] text-gray-400' }, 'Compatível com OneDrive, Google Drive e Excel.')
+                                    className: 'bg-rose-600 text-white py-2.5 px-2 rounded-xl text-xs font-bold hover:bg-rose-700 transition flex items-center justify-center gap-1.5 shadow-sm' 
+                                },
+                                    e(Icone, { nome: 'trash', className: 'w-3.5 h-3.5 shrink-0' }),
+                                    'Limpar'
+                                )
+                            )
                         )
                     ),
                     abaAtiva === 'planilha' && e('div', { className: 'space-y-3' },
-                        e('div', { className: 'flex justify-between items-center' },
-                            e('h3', { className: 'text-sm font-bold text-gray-700 flex items-center gap-1.5' }, '📋 Visão Analítica', `(${mesAtual})`),
-                            e('button', { onClick: duplicarRecorrenciaProximoAno, className: 'bg-indigo-600 text-white px-2.5 py-1.5 rounded-lg text-xs font-semibold hover:bg-indigo-700 shadow-sm transition' }, '🔄 Duplicar p/ Ano Seguinte')
+                        e('div', { className: 'flex justify-between items-center gap-2' },
+                            e('div', null,
+                                e('h3', { className: 'text-base font-extrabold text-navy-900 tracking-tight' }, 'Visão Analítica'),
+                                e('p', { className: 'text-[11px] font-semibold text-slate-500 tabular-nums' }, `Competência ${mesAtual}`)
+                            ),
+                            e('button', { 
+                                onClick: abrirModalDuplicarTodos, 
+                                className: 'bg-navy-900 text-white px-3 py-2 rounded-xl text-xs font-bold hover:bg-navy-800 shadow-sm transition flex items-center gap-1.5 shrink-0 border border-brand-500/40',
+                                title: 'Escolher meses e ano para replicar os lançamentos recorrentes'
+                            },
+                                e(Icone, { nome: 'repeat', className: 'w-3.5 h-3.5 text-brand-500' }),
+                                'Duplicar Recorrentes'
+                            )
                         ),
-                        e('div', { className: 'space-y-2' },
-                            e('input', {
-                                type: 'text',
-                                placeholder: '🔍 Pesquisar por descrição ou categoria...',
-                                value: termoBusca,
-                                onChange: (ev) => setTermoBusca(ev.target.value),
-                                className: 'w-full p-2.5 border border-gray-300 rounded-lg text-xs bg-gray-50 focus:bg-white outline-none'
-                            }),
+                        e('div', { className: 'bg-white p-3 rounded-2xl border border-slate-200/80 shadow-card space-y-2.5' },
+                            e('div', { className: 'relative' },
+                                e('span', { className: 'absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none' },
+                                    e(Icone, { nome: 'search', className: 'w-4 h-4' })
+                                ),
+                                e('input', {
+                                    type: 'text',
+                                    placeholder: 'Pesquisar por descrição ou categoria...',
+                                    value: termoBusca,
+                                    onChange: (ev) => setTermoBusca(ev.target.value),
+                                    className: 'w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition'
+                                })
+                            ),
                             e('div', { className: 'grid grid-cols-3 gap-1.5' },
                                 e('button', {
                                     onClick: () => setFiltroStatus('todos'),
-                                    className: `py-1.5 text-xs font-semibold rounded-lg border transition ${filtroStatus === 'todos' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-gray-600 border-gray-200'}`
-                                }, '🌐 Todos'),
+                                    className: `py-2 text-xs font-bold rounded-xl border transition ${filtroStatus === 'todos' ? 'bg-navy-900 text-white border-navy-900 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100'}`
+                                }, 'Todos'),
                                 e('button', {
                                     onClick: () => setFiltroStatus('pendente'),
-                                    className: `py-1.5 text-xs font-semibold rounded-lg border transition ${filtroStatus === 'pendente' ? 'bg-amber-600 text-white border-amber-600 shadow-sm' : 'bg-white text-gray-600 border-gray-200'}`
-                                }, '⏳ Pendentes'),
+                                    className: `py-2 text-xs font-bold rounded-xl border transition ${filtroStatus === 'pendente' ? 'bg-brand-600 text-white border-brand-600 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100'}`
+                                }, 'Pendentes'),
                                 e('button', {
                                     onClick: () => setFiltroStatus('pago'),
-                                    className: `py-1.5 text-xs font-semibold rounded-lg border transition ${filtroStatus === 'pago' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-white text-gray-600 border-gray-200'}`
-                                }, '✅ Pagas')
+                                    className: `py-2 text-xs font-bold rounded-xl border transition ${filtroStatus === 'pago' ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-slate-50 text-slate-600 border-slate-200/80 hover:bg-slate-100'}`
+                                }, 'Pagas')
                             ),
-                            e('div', { className: 'flex items-center justify-between gap-2 bg-gray-50 px-2.5 py-1.5 rounded-lg border border-gray-200' },
-                                e('span', { className: 'text-[11px] font-semibold text-gray-500' }, 'Ordenar por:'),
+                            e('div', { className: 'flex items-center justify-between gap-2 pt-1 border-t border-slate-100' },
+                                e('span', { className: 'text-[11px] font-bold text-slate-500' }, 'Ordenar por:'),
                                 e('div', { className: 'flex items-center gap-1.5' },
                                     e('button', {
                                         type: 'button',
                                         onClick: () => alternarOrdenacao('valor'),
-                                        className: `px-2.5 py-1 text-[11px] font-semibold rounded-md border transition ${criterioOrdenacao === 'valor' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-gray-600 border-gray-200'}`
-                                    }, `💰 Valor ${criterioOrdenacao === 'valor' ? (direcaoOrdenacao === 'asc' ? '↓' : '↑') : ''}`),
+                                        className: `px-2.5 py-1.5 text-[11px] font-bold rounded-lg border transition tabular-nums ${criterioOrdenacao === 'valor' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`
+                                    }, `Valor ${criterioOrdenacao === 'valor' ? (direcaoOrdenacao === 'asc' ? '↓' : '↑') : ''}`),
                                     e('button', {
                                         type: 'button',
                                         onClick: () => alternarOrdenacao('data'),
-                                        className: `px-2.5 py-1 text-[11px] font-semibold rounded-md border transition ${criterioOrdenacao === 'data' ? 'bg-blue-600 text-white border-blue-600 shadow-sm' : 'bg-white text-gray-600 border-gray-200'}`
-                                    }, `📅 Data ${criterioOrdenacao === 'data' ? (direcaoOrdenacao === 'asc' ? '↑' : '↓') : ''}`)
+                                        className: `px-2.5 py-1.5 text-[11px] font-bold rounded-lg border transition tabular-nums ${criterioOrdenacao === 'data' ? 'bg-brand-600 text-white border-brand-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}`
+                                    }, `Data ${criterioOrdenacao === 'data' ? (direcaoOrdenacao === 'asc' ? '↑' : '↓') : ''}`)
                                 )
                             )
                         ),
-                        e('div', { className: 'grid grid-cols-2 gap-2' },
-                            e('div', { className: 'p-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 shadow-sm' },
-                                e('p', { className: 'text-[10px] font-bold uppercase text-emerald-700' },
-                                    `📥 Receitas (${receitasFiltradas.length})`
+                        e('div', { className: 'grid grid-cols-2 gap-2.5' },
+                            e('div', { className: 'bg-white p-3.5 rounded-2xl border border-emerald-200/90 shadow-card' },
+                                e('p', { className: 'text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 tabular-nums' },
+                                    `Receitas (${receitasFiltradas.length})`
                                 ),
-                                e('p', { className: 'text-sm font-bold text-emerald-700 mt-0.5' },
+                                e('p', { className: 'text-sm font-extrabold text-emerald-600 mt-1 tabular-nums' },
                                     formatarMoeda(totalReceitasFiltradas)
                                 )
                             ),
-                            e('div', { className: 'p-2.5 rounded-xl border border-rose-200 bg-rose-50/70 shadow-sm' },
-                                e('p', { className: 'text-[10px] font-bold uppercase text-rose-700' },
-                                    `📤 Despesas (${despesasFiltradas.length})`
+                            e('div', { className: 'bg-white p-3.5 rounded-2xl border border-rose-200/90 shadow-card' },
+                                e('p', { className: 'text-[10px] font-extrabold uppercase tracking-wider text-rose-700 tabular-nums' },
+                                    `Despesas (${despesasFiltradas.length})`
                                 ),
-                                e('p', { className: 'text-sm font-bold text-rose-700 mt-0.5' },
+                                e('p', { className: 'text-sm font-extrabold text-rose-600 mt-1 tabular-nums' },
                                     formatarMoeda(totalDespesasFiltradas)
                                 )
                             )
                         ),
-                        e('div', { className: 'overflow-x-auto rounded-xl border border-gray-200 shadow-sm' },
+                        e('div', { className: 'bg-white overflow-x-auto rounded-2xl border border-slate-200/80 shadow-card' },
                             e('table', { className: 'w-full text-left text-xs border-collapse' },
                                 e('thead', null,
-                                    e('tr', { className: 'bg-gray-100 border-b text-gray-600' },
-                                        e('th', { className: 'p-2.5' }, 'Pago'),
-                                        e('th', { className: 'p-2.5' }, 'Descrição'),
-                                        e('th', { className: 'p-2.5' }, 'Valor'),
-                                        e('th', { className: 'p-2.5 text-center' }, 'Ações')
+                                    e('tr', { className: 'bg-slate-50 border-b border-slate-200/80 text-[11px] font-bold uppercase tracking-wider text-navy-900/70' },
+                                        e('th', { className: 'py-3 px-3' }, 'Pago'),
+                                        e('th', { className: 'py-3 px-2.5' }, 'Descrição'),
+                                        e('th', { className: 'py-3 px-2.5' }, 'Valor'),
+                                        e('th', { className: 'py-3 px-3 text-center' }, 'Ações')
                                     )
                                 ),
-                                e('tbody', null,
+                                e('tbody', { className: 'divide-y divide-slate-100' },
                                     lancamentosAnaliticoFiltrados.map(item =>
-                                        e('tr', { key: item.id, className: 'border-b hover:bg-gray-50 transition' },
-                                            e('td', { className: 'p-2.5' },
+                                        e('tr', { key: item.id, className: 'hover:bg-slate-50/80 transition' },
+                                            e('td', { className: 'py-3 px-3' },
                                                 item.tipo === 'despesa' ? e('input', {
                                                     type: 'checkbox',
                                                     checked: item.status === 'pago',
                                                     onChange: () => alternarStatus(item.id),
-                                                    className: 'w-4 h-4 cursor-pointer text-blue-600 rounded',
+                                                    className: 'w-4 h-4 cursor-pointer accent-brand-600 border-slate-300 rounded',
                                                     title: 'Marcar como pago'
-                                                }) : e('span', { className: 'text-[10px] bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold' }, 'REC')
+                                                }) : e('span', { className: 'text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-1.5 py-0.5 rounded-md font-extrabold' }, 'REC')
                                             ),
-                                            e('td', { className: `p-2.5 ${item.tipo === 'despesa' && item.status === 'pago' ? 'line-through text-gray-400' : 'text-gray-700 font-medium'}` },
+                                            e('td', { className: `py-3 px-2.5 ${item.tipo === 'despesa' && item.status === 'pago' ? 'line-through text-slate-400' : 'text-slate-800 font-semibold'}` },
                                                 item.descricao,
-                                                e('div', { className: 'text-[10px] text-gray-400' }, `${item.categoria} • ${item.data} ${item.recorrente ? '🔁' : ''}`)
+                                                e('div', { className: 'text-[10px] font-medium text-slate-400 mt-0.5 tabular-nums flex items-center gap-1' },
+                                                    `${item.categoria} • ${item.data}`,
+                                                    item.recorrente && e(Icone, { nome: 'repeat', className: 'w-3 h-3 text-brand-600 inline' })
+                                                )
                                             ),
-                                            e('td', { className: `p-2.5 font-bold ${item.tipo === 'receita' ? 'text-emerald-600' : 'text-rose-600'}` },
+                                            e('td', { className: `py-3 px-2.5 font-extrabold whitespace-nowrap tabular-nums ${item.tipo === 'receita' ? 'text-emerald-600' : 'text-rose-600'}` },
                                                 (item.tipo === 'receita' ? '+' : '-') + formatarMoeda(item.valor)
                                             ),
-                                            e('td', { className: 'p-2.5 text-center flex justify-center gap-1' },
-                                                e('button', { onClick: () => iniciarEdicao(item), className: 'text-blue-500 hover:text-blue-700 p-1 rounded transition', title: 'Editar' }, '✏️'),
-                                                e('button', { onClick: () => iniciarExclusao(item), className: 'text-rose-500 hover:text-rose-700 p-1 rounded transition', title: 'Excluir' }, '🗑️')
+                                            e('td', { className: 'py-3 px-3 text-center' },
+                                                e('div', { className: 'flex justify-center gap-1' },
+                                                    item.recorrente && e('button', { 
+                                                        onClick: () => abrirModalDuplicarItem(item), 
+                                                        className: 'text-slate-500 hover:text-brand-600 hover:bg-brand-50 p-1.5 rounded-lg transition', 
+                                                        title: 'Duplicar recorrência para outro período' 
+                                                    },
+                                                        e(Icone, { nome: 'repeat', className: 'w-3.5 h-3.5' })
+                                                    ),
+                                                    e('button', { onClick: () => iniciarEdicao(item), className: 'text-slate-500 hover:text-navy-900 hover:bg-slate-100 p-1.5 rounded-lg transition', title: 'Editar' },
+                                                        e(Icone, { nome: 'edit', className: 'w-3.5 h-3.5' })
+                                                    ),
+                                                    e('button', { onClick: () => iniciarExclusao(item), className: 'text-slate-500 hover:text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg transition', title: 'Excluir' },
+                                                        e(Icone, { nome: 'trash', className: 'w-3.5 h-3.5' })
+                                                    )
+                                                )
                                             )
                                         )
                                     ),
                                     lancamentosAnaliticoFiltrados.length === 0 && e('tr', null,
-                                        e('td', { colSpan: 4, className: 'text-center p-6 text-gray-400' }, 'Nenhum lançamento encontrado.')
+                                        e('td', { colSpan: 4, className: 'text-center py-8 px-4 text-xs font-medium text-slate-400' }, 'Nenhum lançamento encontrado.')
                                     )
                                 )
                             )
                         )
                     ),
                     abaAtiva === 'forecast' && e('div', { className: 'space-y-4' },
-                        e('h3', { className: 'text-sm font-bold text-gray-700 flex items-center gap-1.5' }, '📅 Forecast Anual', `(${anoVigente})`),
+                        e('div', { className: 'flex items-center justify-between' },
+                            e('h3', { className: 'text-base font-extrabold text-navy-900 tracking-tight' }, 'Forecast Anual'),
+                            e('span', { className: 'text-xs font-bold text-navy-900 bg-brand-50 border border-brand-200 px-2.5 py-1 rounded-xl tabular-nums' }, anoVigente)
+                        ),
                         
                         (() => {
                             const mesesGrafico = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
@@ -845,57 +1439,57 @@
                             const maxGrafico = Math.max(...dadosGrafico.flatMap(d => [d.rec, d.desp]), 1);
                             const meioGrafico = maxGrafico / 2;
 
-                            return e('div', { className: 'bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm space-y-3' },
+                            return e('div', { className: 'bg-white p-4 rounded-2xl border border-slate-200/80 shadow-card space-y-3' },
                                 e('div', { className: 'flex justify-between items-center' },
-                                    e('h4', { className: 'text-[11px] font-bold text-gray-700 uppercase flex items-center gap-1' }, '📊 Receitas x Despesas'),
-                                    e('span', { className: 'text-[9px] text-gray-500 bg-gray-100 px-1.5 py-0.5 rounded font-medium' }, `Teto: ${formatarMoedaCompacta(maxGrafico)}`)
+                                    e('h4', { className: 'text-xs font-bold text-navy-900 uppercase tracking-wider' }, 'Receitas x Despesas'),
+                                    e('span', { className: 'text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md tabular-nums' }, `Teto: ${formatarMoedaCompacta(maxGrafico)}`)
                                 ),
                                 
-                                e('div', { className: 'flex items-stretch gap-1.5 pt-1' },
-                                    e('div', { className: 'flex flex-col justify-between text-[9px] text-gray-400 text-right pr-1 pb-5 h-32 select-none shrink-0 font-medium' },
+                                e('div', { className: 'flex items-stretch gap-2 pt-1' },
+                                    e('div', { className: 'flex flex-col justify-between text-[10px] text-slate-400 text-right pr-1 pb-5 h-32 select-none shrink-0 font-semibold tabular-nums' },
                                         e('span', null, formatarMoedaCompacta(maxGrafico)),
                                         e('span', null, formatarMoedaCompacta(meioGrafico)),
                                         e('span', null, 'R$ 0')
                                     ),
-                                    e('div', { className: 'flex-1 flex items-end justify-between h-32 border-b border-l border-gray-200 pb-1 px-1' },
+                                    e('div', { className: 'flex-1 flex items-end justify-between h-32 border-b border-l border-slate-200 pb-1 px-1' },
                                         dadosGrafico.map(d => 
                                             e('div', { key: d.mesStr, className: 'flex flex-col items-center flex-1 mx-[1px]' },
-                                                e('div', { className: 'flex items-end w-full justify-center space-x-[1px] h-24' },
+                                                e('div', { className: 'flex items-end w-full justify-center space-x-[1.5px] h-24' },
                                                     e('div', { 
-                                                        className: 'bg-emerald-500 w-1.5 md:w-2.5 rounded-t-sm opacity-90 transition hover:opacity-100', 
+                                                        className: 'bg-navy-900 w-1.5 md:w-2.5 rounded-t-sm opacity-90 transition hover:opacity-100', 
                                                         style: { height: `${(d.rec / maxGrafico) * 100}%` },
                                                         title: `Mês ${d.mesStr} - Receitas: ${formatarMoeda(d.rec)}` 
                                                     }),
                                                     e('div', { 
-                                                        className: 'bg-rose-500 w-1.5 md:w-2.5 rounded-t-sm opacity-90 transition hover:opacity-100', 
+                                                        className: 'bg-brand-600 w-1.5 md:w-2.5 rounded-t-sm opacity-90 transition hover:opacity-100', 
                                                         style: { height: `${(d.desp / maxGrafico) * 100}%` },
                                                         title: `Mês ${d.mesStr} - Despesas: ${formatarMoeda(d.desp)}` 
                                                     })
                                                 ),
-                                                e('span', { className: 'text-[9px] mt-1 text-gray-500 font-bold' }, d.mesStr)
+                                                e('span', { className: 'text-[9px] mt-1 text-slate-500 font-bold tabular-nums' }, d.mesStr)
                                             )
                                         )
                                     )
                                 ),
                                 
-                                e('div', { className: 'flex justify-center space-x-5 text-[10px] text-gray-600 font-semibold pt-1' },
-                                    e('div', { className: 'flex items-center gap-1.5' }, e('span', { className: 'w-2.5 h-2.5 bg-emerald-500 rounded-full' }), 'Receitas'),
-                                    e('div', { className: 'flex items-center gap-1.5' }, e('span', { className: 'w-2.5 h-2.5 bg-rose-500 rounded-full' }), 'Despesas')
+                                e('div', { className: 'flex justify-center space-x-6 text-[11px] text-slate-600 font-semibold pt-1' },
+                                    e('div', { className: 'flex items-center gap-1.5' }, e('span', { className: 'w-2.5 h-2.5 bg-navy-900 rounded-full' }), 'Receitas'),
+                                    e('div', { className: 'flex items-center gap-1.5' }, e('span', { className: 'w-2.5 h-2.5 bg-brand-600 rounded-full' }), 'Despesas')
                                 )
                             );
                         })(),
 
-                        e('div', { className: 'bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-2' },
-                            e('h4', { className: 'text-xs font-bold text-gray-700 uppercase text-center' }, `Despesas por Categoria (${anoVigente})`),
+                        e('div', { className: 'bg-white p-4 rounded-2xl border border-slate-200/80 shadow-card space-y-2' },
+                            e('h4', { className: 'text-xs font-bold text-navy-900 uppercase tracking-wider text-center' }, `Despesas por Categoria (${anoVigente})`),
                             renderizarGraficoPizzaCircular(lancamentosDoAno, 'despesa')
                         ),
 
-                        e('div', { className: 'bg-white p-4 rounded-xl border border-gray-200 shadow-sm space-y-2' },
-                            e('h4', { className: 'text-xs font-bold text-emerald-700 uppercase text-center' }, `Receitas Acumuladas (${anoVigente})`),
+                        e('div', { className: 'bg-white p-4 rounded-2xl border border-slate-200/80 shadow-card space-y-2' },
+                            e('h4', { className: 'text-xs font-bold text-emerald-700 uppercase tracking-wider text-center' }, `Receitas Acumuladas (${anoVigente})`),
                             renderizarGraficoPizzaCircular(lancamentosDoAno, 'receita')
                         ),
 
-                        e('p', { className: 'text-xs text-gray-500 pt-1 font-medium' }, 'Acompanhamento consolidado dos meses do ano.'),
+                        e('p', { className: 'text-xs text-slate-500 pt-1 font-semibold' }, 'Consolidado mensal do ano'),
                         e('div', { className: 'space-y-2' },
                             ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'].map(mesNum => {
                                 const chaveMes = `${anoVigente}-${mesNum}`;
@@ -904,20 +1498,207 @@
                                 const desp = itensMes.filter(i => i.tipo === 'despesa').reduce((a, b) => a + Number(b.valor), 0);
                                 const saldoMes = rec - desp;
 
-                                return e('div', { key: chaveMes, className: `p-3 rounded-xl border flex justify-between items-center text-sm transition ${chaveMes === mesAtual ? 'border-blue-500 bg-blue-50/50 shadow-sm' : 'bg-white hover:bg-gray-50'}` },
-                                    e('div', null, e('span', { className: 'font-semibold text-gray-700' }, chaveMes)),
-                                    e('div', { className: 'text-right' },
-                                        e('p', { className: `font-bold ${saldoMes >= 0 ? 'text-emerald-600' : 'text-rose-600'}` }, formatarMoeda(saldoMes)),
-                                        e('span', { className: 'text-[10px] text-gray-400 font-medium' }, `Rec: ${formatarMoeda(rec)} | Desp: ${formatarMoeda(desp)}`)
+                                return e('div', { key: chaveMes, className: `px-4 py-3 rounded-2xl border flex justify-between items-center text-sm transition ${chaveMes === mesAtual ? 'border-brand-600 bg-brand-50/40 shadow-card' : 'bg-white border-slate-200/80 hover:bg-slate-50/60'}` },
+                                    e('div', { className: 'flex items-center gap-2' },
+                                        e('span', { className: 'font-bold text-navy-900 tabular-nums' }, chaveMes),
+                                        chaveMes === mesAtual && e('span', { className: 'text-[10px] font-bold bg-brand-600 text-white px-2 py-0.5 rounded-full' }, 'Atual')
+                                    ),
+                                    e('div', { className: 'text-right tabular-nums' },
+                                        e('p', { className: `font-extrabold ${saldoMes >= 0 ? 'text-emerald-600' : 'text-rose-600'}` }, formatarMoeda(saldoMes)),
+                                        e('span', { className: 'text-[10px] text-slate-400 font-semibold' }, `Rec: ${formatarMoeda(rec)} • Desp: ${formatarMoeda(desp)}`)
                                     )
                                 );
                             })
                         )
                     )
                 ),
-                editandoItem && e('div', { className: 'absolute inset-0 bg-black/50 z-50 flex items-center justify-center p-4' },
-                    e('div', { className: 'bg-white w-full max-w-sm p-5 rounded-2xl shadow-xl space-y-3' },
-                        e('h3', { className: 'text-sm font-bold text-gray-800 flex items-center gap-1.5' }, '✏️ Editar Lançamento'),
+                // MODAL DE GERENCIAMENTO DE CATEGORIAS
+                exibirModalCategorias && e('div', { className: 'fixed inset-0 bg-navy-950/50 backdrop-blur-[2px] z-[60] flex items-center justify-center p-4' },
+                    e('div', { className: 'bg-white w-full max-w-sm p-5 rounded-3xl shadow-modal border border-slate-200/80 space-y-4 max-h-[85vh] flex flex-col' },
+                        e('div', { className: 'flex items-center justify-between' },
+                            e('div', { className: 'flex items-center gap-2.5' },
+                                e('span', { className: 'w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0' },
+                                    e(Icone, { nome: 'tag', className: 'w-4 h-4' })
+                                ),
+                                e('div', null,
+                                    e('h3', { className: 'text-sm font-extrabold text-navy-900 leading-tight' }, 'Gerenciar Categorias'),
+                                    e('p', { className: 'text-[11px] font-medium text-slate-500' }, `${categorias.length} ${categorias.length === 1 ? 'categoria cadastrada' : 'categorias cadastradas'}`)
+                                )
+                            )
+                        ),
+                        e('form', { onSubmit: adicionarNovaCategoria, className: 'flex gap-2' },
+                            e('input', {
+                                type: 'text',
+                                placeholder: 'Nova categoria (ex: Viagens)',
+                                value: nomeNovaCategoria,
+                                onChange: (ev) => setNomeNovaCategoria(ev.target.value),
+                                className: 'flex-1 px-3 py-2 border border-slate-200 rounded-xl text-xs font-medium bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition',
+                                required: true
+                            }),
+                            e('button', {
+                                type: 'submit',
+                                className: 'bg-brand-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-sm flex items-center gap-1 shrink-0'
+                            },
+                                e(Icone, { nome: 'plus', className: 'w-3.5 h-3.5' }),
+                                'Adicionar'
+                            )
+                        ),
+                        e('div', { className: 'overflow-y-auto space-y-1.5 pr-1 flex-1 min-h-0' },
+                            categorias.map(cat => {
+                                const qtdLancamentos = lancamentos.filter(l => l.categoria === cat).length;
+                                const estaEditando = categoriaEmEdicao === cat;
+
+                                if (estaEditando) {
+                                    return e('form', {
+                                        key: cat,
+                                        onSubmit: salvarRenomearCategoria,
+                                        className: 'flex items-center gap-1.5 bg-brand-50/70 p-2 rounded-xl border border-brand-200'
+                                    },
+                                        e('input', {
+                                            type: 'text',
+                                            value: novoNomeCategoriaEdicao,
+                                            onChange: (ev) => setNovoNomeCategoriaEdicao(ev.target.value),
+                                            className: 'flex-1 px-2.5 py-1.5 border border-brand-300 rounded-lg text-xs font-semibold text-navy-900 bg-white outline-none',
+                                            required: true,
+                                            autoFocus: true
+                                        }),
+                                        e('button', {
+                                            type: 'submit',
+                                            className: 'bg-emerald-600 text-white p-1.5 rounded-lg hover:bg-emerald-700 transition',
+                                            title: 'Salvar nome'
+                                        }, e(Icone, { nome: 'check', className: 'w-3.5 h-3.5' })),
+                                        e('button', {
+                                            type: 'button',
+                                            onClick: () => setCategoriaEmEdicao(null),
+                                            className: 'bg-slate-200 text-slate-700 px-2 py-1 rounded-lg text-[11px] font-bold hover:bg-slate-300 transition'
+                                        }, 'X')
+                                    );
+                                }
+
+                                return e('div', {
+                                    key: cat,
+                                    className: 'flex items-center justify-between bg-slate-50/90 hover:bg-slate-100/80 px-3 py-2 rounded-xl border border-slate-200/70 transition'
+                                },
+                                    e('div', { className: 'min-w-0 pr-2' },
+                                        e('p', { className: 'text-xs font-bold text-slate-800 truncate' }, cat),
+                                        e('p', { className: 'text-[10px] font-medium text-slate-400 tabular-nums' },
+                                            qtdLancamentos === 0 ? 'Sem lançamentos' : `${qtdLancamentos} ${qtdLancamentos === 1 ? 'lançamento' : 'lançamentos'}`
+                                        )
+                                    ),
+                                    e('div', { className: 'flex items-center gap-1 shrink-0' },
+                                        e('button', {
+                                            type: 'button',
+                                            onClick: () => iniciarRenomearCategoria(cat),
+                                            className: 'text-slate-500 hover:text-navy-900 hover:bg-white p-1.5 rounded-lg transition',
+                                            title: 'Renomear categoria'
+                                        }, e(Icone, { nome: 'edit', className: 'w-3.5 h-3.5' })),
+                                        e('button', {
+                                            type: 'button',
+                                            onClick: () => excluirCategoria(cat),
+                                            className: 'text-slate-500 hover:text-rose-600 hover:bg-rose-50 p-1.5 rounded-lg transition',
+                                            title: 'Excluir categoria'
+                                        }, e(Icone, { nome: 'trash', className: 'w-3.5 h-3.5' }))
+                                    )
+                                );
+                            })
+                        ),
+                        e('button', {
+                            type: 'button',
+                            onClick: () => { setExibirModalCategorias(false); setCategoriaEmEdicao(null); },
+                            className: 'w-full bg-navy-900 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-navy-800 transition shadow-sm'
+                        }, 'Concluir')
+                    )
+                ),
+                // MODAL DE DUPLICAÇÃO DE RECORRÊNCIAS (SELEÇÃO DE ANO E MESES)
+                modalDuplicacao && e('div', { className: 'fixed inset-0 bg-navy-950/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4' },
+                    e('div', { className: 'bg-white w-full max-w-sm p-5 rounded-3xl shadow-modal border border-slate-200/80 space-y-4' },
+                        e('div', { className: 'flex items-center gap-2.5' },
+                            e('span', { className: 'w-8 h-8 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center shrink-0' },
+                                e(Icone, { nome: 'repeat', className: 'w-4 h-4' })
+                            ),
+                            e('div', { className: 'min-w-0' },
+                                e('h3', { className: 'text-sm font-extrabold text-navy-900 leading-tight' },
+                                    modalDuplicacao.modo === 'unico' ? 'Duplicar Lançamento' : 'Duplicar Recorrentes'
+                                ),
+                                e('p', { className: 'text-[11px] font-medium text-slate-500 truncate mt-0.5' },
+                                    modalDuplicacao.modo === 'unico' && modalDuplicacao.itemBase
+                                        ? `${modalDuplicacao.itemBase.descricao} (${formatarMoeda(modalDuplicacao.itemBase.valor)})`
+                                        : `Séries recorrentes de ${anoVigente}`
+                                )
+                            )
+                        ),
+                        e('form', { onSubmit: confirmarDuplicacao, className: 'space-y-3.5' },
+                            e('div', { className: 'flex items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200/80' },
+                                e('label', { htmlFor: 'anoDestinoDuplicacao', className: 'text-xs font-bold text-navy-900' }, 'Ano de destino:'),
+                                e('input', {
+                                    id: 'anoDestinoDuplicacao',
+                                    type: 'number',
+                                    min: '2000',
+                                    max: '2100',
+                                    value: modalDuplicacao.anoDestino,
+                                    onChange: (ev) => setModalDuplicacao(Object.assign({}, modalDuplicacao, { anoDestino: ev.target.value })),
+                                    className: 'w-28 px-3 py-1.5 border border-slate-300 rounded-xl text-sm font-extrabold text-navy-900 text-center bg-white outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 tabular-nums',
+                                    required: true
+                                })
+                            ),
+                            e('div', { className: 'space-y-2' },
+                                e('div', { className: 'flex items-center justify-between' },
+                                    e('span', { className: 'text-[11px] font-bold uppercase tracking-wider text-slate-500' },
+                                        `Meses (${modalDuplicacao.mesesSelecionados.length}/12)`
+                                    ),
+                                    e('button', {
+                                        type: 'button',
+                                        onClick: alternarTodosMesesModalDuplicacao,
+                                        className: 'text-[11px] font-bold text-brand-600 hover:text-brand-700 hover:underline transition'
+                                    }, modalDuplicacao.mesesSelecionados.length === 12 ? 'Desmarcar todos' : 'Marcar todos')
+                                ),
+                                e('div', { className: 'grid grid-cols-4 gap-1.5' },
+                                    MESES_SELECAO.map(m => {
+                                        const ativo = modalDuplicacao.mesesSelecionados.includes(m.num);
+                                        return e('button', {
+                                            key: m.num,
+                                            type: 'button',
+                                            onClick: () => alternarMesModalDuplicacao(m.num),
+                                            title: m.nome,
+                                            className: `py-2 rounded-xl text-xs font-bold border transition tabular-nums ${ativo
+                                                ? 'bg-navy-900 text-white border-navy-900 shadow-sm'
+                                                : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'}`
+                                        }, m.curto);
+                                    })
+                                )
+                            ),
+                            e('div', { className: 'flex gap-2 pt-1' },
+                                e('button', {
+                                    type: 'button',
+                                    onClick: () => setModalDuplicacao(null),
+                                    className: 'flex-1 bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-200 transition'
+                                }, 'Cancelar'),
+                                e('button', {
+                                    type: 'submit',
+                                    className: 'flex-1 bg-brand-600 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-sm'
+                                }, `Duplicar (${modalDuplicacao.mesesSelecionados.length} ${modalDuplicacao.mesesSelecionados.length === 1 ? 'mês' : 'meses'})`)
+                            )
+                        )
+                    )
+                ),
+                editandoItem && e('div', { className: 'fixed inset-0 bg-navy-950/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4' },
+                    e('div', { className: 'bg-white w-full max-w-sm p-5 rounded-3xl shadow-modal border border-slate-200/80 space-y-3.5' },
+                        e('div', { className: 'flex items-center justify-between' },
+                            e('div', { className: 'flex items-center gap-2' },
+                                e('span', { className: 'w-7 h-7 rounded-xl bg-brand-50 text-brand-600 flex items-center justify-center' },
+                                    e(Icone, { nome: 'edit', className: 'w-3.5 h-3.5' })
+                                ),
+                                e('h3', { className: 'text-sm font-extrabold text-navy-900' }, 'Editar Lançamento')
+                            ),
+                            e('button', {
+                                type: 'button',
+                                onClick: () => { setCategoriaEmEdicao(null); setExibirModalCategorias(true); },
+                                className: 'text-[11px] font-bold text-navy-900 bg-slate-100 hover:bg-brand-50 hover:text-brand-600 px-2.5 py-1 rounded-lg transition flex items-center gap-1'
+                            },
+                                e(Icone, { nome: 'tag', className: 'w-3 h-3' }),
+                                'Categorias'
+                            )
+                        ),
                         e('form', { 
                             onSubmit: (ev) => salvarEdicao(ev, 'este'),
                             className: 'space-y-3' 
@@ -926,40 +1707,40 @@
                                 type: 'text',
                                 value: editDescricao,
                                 onChange: (ev) => setEditDescricao(ev.target.value),
-                                className: 'w-full p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-blue-500',
+                                className: 'w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition',
                                 required: true
                             }),
-                            e('div', { className: 'grid grid-cols-2 gap-2' },
+                            e('div', { className: 'grid grid-cols-2 gap-2.5' },
                                 e('input', {
                                     type: 'number',
                                     step: '0.01',
                                     value: editValor,
                                     onChange: (ev) => setEditValor(ev.target.value),
-                                    className: 'p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-blue-500',
+                                    className: 'px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition tabular-nums',
                                     required: true
                                 }),
                                 e('select', {
                                     value: editTipo,
                                     onChange: (ev) => setEditTipo(ev.target.value),
-                                    className: 'p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-blue-500'
+                                    className: 'px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-semibold text-slate-700 bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition'
                                 },
                                     e('option', { value: 'despesa' }, 'Despesa'),
                                     e('option', { value: 'receita' }, 'Receita')
                                 )
                             ),
-                            e('div', { className: 'grid grid-cols-2 gap-2' },
+                            e('div', { className: 'grid grid-cols-2 gap-2.5' },
                                 e('select', {
                                     value: editCategoria,
                                     onChange: (ev) => setEditCategoria(ev.target.value),
-                                    className: 'p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-blue-500'
+                                    className: 'px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition'
                                 },
-                                    LISTA_CATEGORIAS.map(cat => e('option', { key: cat, value: cat }, cat))
+                                    categorias.map(cat => e('option', { key: cat, value: cat }, cat))
                                 ),
                                 e('input', {
                                     type: 'date',
                                     value: editData,
                                     onChange: (ev) => setEditData(ev.target.value),
-                                    className: 'p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-blue-500',
+                                    className: 'px-3 py-2.5 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition tabular-nums',
                                     required: true
                                 })
                             ),
@@ -968,70 +1749,80 @@
                                     e('button', { 
                                         type: 'button', 
                                         onClick: (ev) => salvarEdicao(ev, 'futuros'), 
-                                        className: 'w-full bg-emerald-600 text-white py-2.5 rounded-lg text-xs font-semibold hover:bg-emerald-700 transition shadow-sm flex items-center justify-center gap-1.5' 
-                                    }, '📈 Atualizar deste mês em diante'),
+                                        className: 'w-full bg-emerald-600 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-emerald-700 transition shadow-sm' 
+                                    }, 'Atualizar deste mês em diante'),
                                     e('button', { 
                                         type: 'button', 
                                         onClick: (ev) => salvarEdicao(ev, 'todos'), 
-                                        className: 'w-full bg-indigo-600 text-white py-2.5 rounded-lg text-xs font-semibold hover:bg-indigo-700 transition shadow-sm flex items-center justify-center gap-1.5' 
-                                    }, '🔄 Atualizar toda a série recorrente'),
+                                        className: 'w-full bg-navy-900 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-navy-800 transition shadow-sm' 
+                                    }, 'Atualizar toda a série recorrente'),
                                     e('button', { 
                                         type: 'submit', 
-                                        className: 'w-full bg-blue-600 text-white py-2.5 rounded-lg text-xs font-semibold hover:bg-blue-700 transition shadow-sm flex items-center justify-center gap-1.5' 
-                                    }, '💾 Salvar apenas este mês')
+                                        className: 'w-full bg-brand-600 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-sm' 
+                                    }, 'Salvar apenas este mês')
                                 ) : e('button', { 
                                     type: 'submit', 
-                                    className: 'w-full bg-blue-600 text-white py-2.5 rounded-lg text-xs font-semibold hover:bg-blue-700 transition shadow-sm flex items-center justify-center gap-1.5' 
-                                }, '💾 Salvar alteração'),
+                                    className: 'w-full bg-brand-600 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-sm' 
+                                }, 'Salvar alteração'),
                                 e('button', { 
                                     type: 'button', 
                                     onClick: () => setEditandoItem(null), 
-                                    className: 'w-full bg-gray-200 text-gray-700 py-2.5 rounded-lg text-xs font-semibold hover:bg-gray-300 transition' 
+                                    className: 'w-full bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-200 transition' 
                                 }, 'Cancelar')
                             )
                         )
                     )
                 ),
-                itemParaExcluir && e('div', { className: 'absolute inset-0 bg-black/50 z-50 flex items-center justify-center p-4' },
-                    e('div', { className: 'bg-white w-full max-w-sm p-5 rounded-2xl shadow-xl space-y-3 border border-gray-200' },
-                        e('h3', { className: 'text-sm font-bold text-gray-800 flex items-center gap-1.5' }, '🗑️ Excluir Lançamento Recorrente'),
-                        e('p', { className: 'text-xs text-gray-600' }, `Como você deseja excluir "${itemParaExcluir.descricao}"?`),
+                itemParaExcluir && e('div', { className: 'fixed inset-0 bg-navy-950/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4' },
+                    e('div', { className: 'bg-white w-full max-w-sm p-5 rounded-3xl shadow-modal space-y-3 border border-slate-200/80' },
+                        e('div', { className: 'flex items-center gap-2' },
+                            e('span', { className: 'w-7 h-7 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center' },
+                                e(Icone, { nome: 'trash', className: 'w-3.5 h-3.5' })
+                            ),
+                            e('h3', { className: 'text-sm font-extrabold text-navy-900' }, 'Excluir Recorrente')
+                        ),
+                        e('p', { className: 'text-xs text-slate-600 leading-relaxed' }, `Como você deseja excluir "${itemParaExcluir.descricao}"?`),
                         e('div', { className: 'space-y-2 pt-1' },
                             e('button', { 
                                 type: 'button', 
                                 onClick: () => confirmarExclusao('futuros'), 
-                                className: 'w-full bg-amber-600 text-white py-2.5 rounded-lg text-xs font-semibold hover:bg-amber-700 transition shadow-sm flex items-center justify-center gap-1.5' 
-                            }, '📈 Excluir deste mês em diante'),
+                                className: 'w-full bg-brand-600 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-sm' 
+                            }, 'Excluir deste mês em diante'),
                             e('button', { 
                                 type: 'button', 
                                 onClick: () => confirmarExclusao('todos'), 
-                                className: 'w-full bg-rose-600 text-white py-2.5 rounded-lg text-xs font-semibold hover:bg-rose-700 transition shadow-sm flex items-center justify-center gap-1.5' 
-                            }, '🔄 Excluir toda a série recorrente'),
+                                className: 'w-full bg-rose-600 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-rose-700 transition shadow-sm' 
+                            }, 'Excluir toda a série recorrente'),
                             e('button', { 
                                 type: 'button', 
                                 onClick: () => confirmarExclusao('este'), 
-                                className: 'w-full bg-slate-700 text-white py-2.5 rounded-lg text-xs font-semibold hover:bg-slate-800 transition shadow-sm flex items-center justify-center gap-1.5' 
-                            }, '🗑️ Excluir apenas este mês'),
+                                className: 'w-full bg-navy-900 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-navy-800 transition shadow-sm' 
+                            }, 'Excluir apenas este mês'),
                             e('button', { 
                                 type: 'button', 
                                 onClick: () => setItemParaExcluir(null), 
-                                className: 'w-full bg-gray-200 text-gray-700 py-2.5 rounded-lg text-xs font-semibold hover:bg-gray-300 transition' 
+                                className: 'w-full bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-200 transition' 
                             }, 'Cancelar')
                         )
                     )
                 ),
                 // MODAL DE LIMPEZA DE ANO
-                exibirModalLimpar && e('div', { className: 'absolute inset-0 bg-black/50 z-50 flex items-center justify-center p-4' },
-                    e('div', { className: 'bg-white w-full max-w-sm p-5 rounded-2xl shadow-xl space-y-3 border border-gray-200' },
-                        e('h3', { className: 'text-sm font-bold text-gray-800 flex items-center gap-1.5' }, '🧹 Limpar Histórico Anual'),
-                        e('p', { className: 'text-xs text-gray-600' }, 'Digite o ano que deseja apagar completamente do seu histórico:'),
+                exibirModalLimpar && e('div', { className: 'fixed inset-0 bg-navy-950/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4' },
+                    e('div', { className: 'bg-white w-full max-w-sm p-5 rounded-3xl shadow-modal space-y-3 border border-slate-200/80' },
+                        e('div', { className: 'flex items-center gap-2' },
+                            e('span', { className: 'w-7 h-7 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center' },
+                                e(Icone, { nome: 'trash', className: 'w-3.5 h-3.5' })
+                            ),
+                            e('h3', { className: 'text-sm font-extrabold text-navy-900' }, 'Limpar Histórico Anual')
+                        ),
+                        e('p', { className: 'text-xs text-slate-600' }, 'Digite o ano que deseja apagar completamente do seu histórico:'),
                         e('form', { onSubmit: confirmarLimpezaAno, className: 'space-y-3 pt-1' },
                             e('input', {
                                 type: 'number',
                                 placeholder: 'Ex: 2026',
                                 value: anoParaLimpar,
                                 onChange: (ev) => setAnoParaLimpar(ev.target.value),
-                                className: 'w-full p-2.5 border rounded-lg text-sm bg-white outline-none focus:border-rose-500 text-center font-bold tracking-widest',
+                                className: 'w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-slate-50/70 focus:bg-white outline-none focus:border-rose-600 text-center font-extrabold tracking-[0.25em] tabular-nums',
                                 required: true,
                                 min: '2000',
                                 max: '2100'
@@ -1040,25 +1831,25 @@
                                 e('button', { 
                                     type: 'button', 
                                     onClick: () => setExibirModalLimpar(false), 
-                                    className: 'flex-1 bg-gray-200 text-gray-700 py-2.5 rounded-lg text-xs font-semibold hover:bg-gray-300 transition' 
+                                    className: 'flex-1 bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-200 transition' 
                                 }, 'Cancelar'),
                                 e('button', { 
                                     type: 'submit', 
-                                    className: 'flex-1 bg-rose-600 text-white py-2.5 rounded-lg text-xs font-semibold hover:bg-rose-700 transition shadow-sm flex items-center justify-center gap-1.5' 
-                                }, '🗑️ Apagar Ano')
+                                    className: 'flex-1 bg-rose-600 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-rose-700 transition shadow-sm' 
+                                }, 'Apagar Ano')
                             )
                         )
                     )
                 ),
-                e('nav', { className: 'fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-gray-200 flex justify-around p-3 shadow-lg z-20 rounded-t-xl' },
-                    e('button', { onClick: () => setAbaAtiva('dashboard'), className: `text-xs font-bold flex flex-col items-center gap-0.5 transition ${abaAtiva === 'dashboard' ? 'text-blue-600 scale-105' : 'text-gray-400 hover:text-gray-600'}` },
-                        e('span', { className: 'text-lg' }, '🏠'), 'Início'
+                e('nav', { className: 'fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white/95 backdrop-blur-md border-t border-slate-200/90 flex justify-around px-2 pt-2 nav-safe shadow-nav z-20' },
+                    e('button', { onClick: () => setAbaAtiva('dashboard'), className: `text-[11px] font-bold flex flex-col items-center gap-1 py-1 px-4 rounded-xl transition ${abaAtiva === 'dashboard' ? 'text-brand-600 bg-brand-50' : 'text-navy-900/50 hover:text-navy-900'}` },
+                        e(Icone, { nome: 'home', className: 'w-5 h-5' }), 'Início'
                     ),
-                    e('button', { onClick: () => setAbaAtiva('planilha'), className: `text-xs font-bold flex flex-col items-center gap-0.5 transition ${abaAtiva === 'planilha' ? 'text-blue-600 scale-105' : 'text-gray-400 hover:text-gray-600'}` },
-                        e('span', { className: 'text-lg' }, '📊'), 'Analítico'
+                    e('button', { onClick: () => setAbaAtiva('planilha'), className: `text-[11px] font-bold flex flex-col items-center gap-1 py-1 px-4 rounded-xl transition ${abaAtiva === 'planilha' ? 'text-brand-600 bg-brand-50' : 'text-navy-900/50 hover:text-navy-900'}` },
+                        e(Icone, { nome: 'analytics', className: 'w-5 h-5' }), 'Analítico'
                     ),
-                    e('button', { onClick: () => setAbaAtiva('forecast'), className: `text-xs font-bold flex flex-col items-center gap-0.5 transition ${abaAtiva === 'forecast' ? 'text-blue-600 scale-105' : 'text-gray-400 hover:text-gray-600'}` },
-                        e('span', { className: 'text-lg' }, '📈'), 'Forecast'
+                    e('button', { onClick: () => setAbaAtiva('forecast'), className: `text-[11px] font-bold flex flex-col items-center gap-1 py-1 px-4 rounded-xl transition ${abaAtiva === 'forecast' ? 'text-brand-600 bg-brand-50' : 'text-navy-900/50 hover:text-navy-900'}` },
+                        e(Icone, { nome: 'forecast', className: 'w-5 h-5' }), 'Forecast'
                     )
                 )
             );
