@@ -1098,9 +1098,11 @@
                                 }
                             })
                         ),
-                        e('div', { className: 'space-y-1' },
+                        e('div', { className: 'space-y-0.5' },
                             e('h2', { className: 'text-xl font-extrabold tracking-tight text-navy-900' }, 'Minhas Finanças'),
-                            e('p', { className: 'text-xs text-slate-500 font-medium' }, !senhaSalva ? 'Crie uma senha para proteger seus dados locais' : 'Digite sua senha para acessar sua conta')
+                            e('p', { className: 'text-xs text-slate-500 font-medium' }, 'Controle financeiro pessoal'),
+                            e('p', { className: 'text-[10px] text-slate-400 font-medium' }, 'by Guilherme Pessotti'),
+                            e('p', { className: 'text-[11px] text-slate-400 font-medium pt-1.5' }, !senhaSalva ? 'Crie uma senha para proteger seus dados locais' : 'Digite sua senha para acessar sua conta')
                         ),
                         e('form', { onSubmit: handleAutenticacao, className: 'space-y-3.5' },
                             e('input', {
@@ -1131,7 +1133,8 @@
                             ),
                             e('div', null,
                                 e('h1', { className: 'text-base font-extrabold tracking-tight leading-none' }, 'Minhas Finanças'),
-                                e('p', { className: 'text-[11px] text-slate-300 font-medium mt-0.5' }, 'Controle financeiro pessoal')
+                                e('p', { className: 'text-[11px] text-slate-300 font-medium mt-0.5 leading-tight' }, 'Controle financeiro pessoal'),
+                                e('p', { className: 'text-[10px] text-slate-400 font-medium leading-tight' }, 'by Guilherme Pessotti')
                             )
                         ),
                         e('div', { className: 'flex items-center gap-1.5' },
