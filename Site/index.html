@@ -136,6 +136,15 @@
 
         const TODOS_MESES_NUM = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
 
+        function obterMesesRestantesDoAno(dataStr) {
+            const partes = String(dataStr || '').split('-');
+            const mesInicial = parseInt(partes[1] || '1', 10);
+            if (isNaN(mesInicial) || mesInicial < 1 || mesInicial > 12) {
+                return [].concat(TODOS_MESES_NUM);
+            }
+            return TODOS_MESES_NUM.filter(m => parseInt(m, 10) >= mesInicial);
+        }
+
         function montarDataNoMesPreservandoDia(ano, mesStr, diaPreferencial) {
             const anoNum = parseInt(ano, 10);
             const mesNum = parseInt(mesStr, 10);
@@ -320,7 +329,9 @@
                     return 'asc';
                 }
             });
-            const [itemParaExcluir, setItemParaExcluir] = React.useState(null);
+
+            // Modal de exclusão de recorrência com seleção de ano e meses
+            const [modalExclusaoRecorrente, setModalExclusaoRecorrente] = React.useState(null);
             
             // Modal de limpeza de histórico
             const [exibirModalLimpar, setExibirModalLimpar] = React.useState(false);
@@ -361,7 +372,6 @@
                 ];
             });
 
-            // Centraliza campo editável ao focar, oculta barra inferior com teclado ativo e acompanha visualViewport
             React.useEffect(() => {
                 const ehCampoEditavel = (el) => {
                     if (!el || !el.tagName) return false;
@@ -463,7 +473,6 @@
                 } catch (err) {}
             }, [categorias]);
 
-            // Garante que qualquer categoria já existente em lançamentos antigos esteja listada
             React.useEffect(() => {
                 const catsDosLancamentos = lancamentos.map(l => l.categoria).filter(Boolean);
                 const unificadas = unificarCategorias(categorias, catsDosLancamentos);
@@ -472,7 +481,6 @@
                 }
             }, []);
 
-            // Bloqueio automático ao minimizar, trocar de aba ou bloquear a tela
             React.useEffect(() => {
                 const aoMudarVisibilidade = () => {
                     if (document.hidden && senhaSalva) {
@@ -653,9 +661,15 @@
                 }));
             };
 
+            // Exclusão: se for recorrente, abre modal com ano e 12 meses marcados por padrão
             const iniciarExclusao = (item) => {
                 if (item.recorrente) {
-                    setItemParaExcluir(item);
+                    const anoDoItem = (item.data && item.data.split('-')[0]) || anoVigente;
+                    setModalExclusaoRecorrente({
+                        itemBase: item,
+                        anoAlvo: anoDoItem,
+                        mesesSelecionados: [].concat(TODOS_MESES_NUM)
+                    });
                 } else {
                     if (confirm('Deseja realmente excluir este lançamento?')) {
                         setLancamentos(lancamentos.filter(i => i.id !== item.id));
@@ -663,24 +677,74 @@
                 }
             };
 
-            const confirmarExclusao = (modoExclusao) => {
-                if (!itemParaExcluir) return;
+            const alternarMesModalExclusao = (mesNum) => {
+                setModalExclusaoRecorrente(prev => {
+                    if (!prev) return null;
+                    const jaExiste = prev.mesesSelecionados.includes(mesNum);
+                    const atualizados = jaExiste
+                        ? prev.mesesSelecionados.filter(m => m !== mesNum)
+                        : prev.mesesSelecionados.concat(mesNum).sort();
+                    return Object.assign({}, prev, { mesesSelecionados: atualizados });
+                });
+            };
 
-                const desc = itemParaExcluir.descricao;
-                const dataReferencia = itemParaExcluir.data;
+            const alternarTodosMesesModalExclusao = () => {
+                setModalExclusaoRecorrente(prev => {
+                    if (!prev) return null;
+                    const todosMarcados = prev.mesesSelecionados.length === 12;
+                    return Object.assign({}, prev, {
+                        mesesSelecionados: todosMarcados ? [] : [].concat(TODOS_MESES_NUM)
+                    });
+                });
+            };
 
-                if (modoExclusao === 'todos') {
-                    setLancamentos(lancamentos.filter(item => !(item.recorrente && item.descricao === desc)));
-                    alert('Toda a série recorrente foi excluída!');
-                } else if (modoExclusao === 'futuros') {
-                    setLancamentos(lancamentos.filter(item => !(item.recorrente && item.descricao === desc && item.data >= dataReferencia)));
-                    alert('Lançamentos excluídos deste mês em diante!');
-                } else {
-                    setLancamentos(lancamentos.filter(item => item.id !== itemParaExcluir.id));
-                    alert('Lançamento excluído com sucesso!');
+            const confirmarExclusao = (ev) => {
+                ev.preventDefault();
+                if (!modalExclusaoRecorrente || !modalExclusaoRecorrente.itemBase) return;
+
+                const anoAlvoStr = String(modalExclusaoRecorrente.anoAlvo || '').trim();
+                if (!/^\d{4}$/.test(anoAlvoStr)) {
+                    alert('Informe um ano válido com 4 dígitos.');
+                    return;
                 }
 
-                setItemParaExcluir(null);
+                if (modalExclusaoRecorrente.mesesSelecionados.length === 0) {
+                    alert('Selecione pelo menos um mês para excluir.');
+                    return;
+                }
+
+                const base = modalExclusaoRecorrente.itemBase;
+                const descNorm = String(base.descricao || '').trim().toLowerCase();
+                const tipoAlvo = base.tipo;
+                const catNorm = String(base.categoria || '').trim().toLowerCase();
+                const chavesMesesAlvo = new Set(
+                    modalExclusaoRecorrente.mesesSelecionados.map(m => `${anoAlvoStr}-${m}`)
+                );
+
+                let qtdRemovidos = 0;
+                const restantes = lancamentos.filter(item => {
+                    const mesmaSerie =
+                        Boolean(item.recorrente) &&
+                        String(item.descricao || '').trim().toLowerCase() === descNorm &&
+                        item.tipo === tipoAlvo &&
+                        String(item.categoria || '').trim().toLowerCase() === catNorm;
+
+                    const chaveMesItem = (item.data || '').slice(0, 7);
+                    if (mesmaSerie && chavesMesesAlvo.has(chaveMesItem)) {
+                        qtdRemovidos++;
+                        return false;
+                    }
+                    return true;
+                });
+
+                setLancamentos(restantes);
+                setModalExclusaoRecorrente(null);
+
+                if (qtdRemovidos === 0) {
+                    alert(`Nenhum lançamento recorrente encontrado nos meses selecionados de ${anoAlvoStr}.`);
+                } else {
+                    alert(`${qtdRemovidos} ${qtdRemovidos === 1 ? 'lançamento excluído' : 'lançamentos excluídos'} de ${anoAlvoStr}!`);
+                }
             };
 
             const confirmarLimpezaAno = (ev) => {
@@ -775,7 +839,7 @@
                     const recorrentesAno = lancamentos.filter(i => i.recorrente && i.data && i.data.startsWith(anoVigente));
                     const mapaSeries = new Map();
                     recorrentesAno.forEach(item => {
-                        const chave = `${(item.descricao || '').trim().toLowerCase()}|${item.tipo}|${item.categoria}`;
+                        const chave = `${(item.descricao || '').trim().toLowerCase()}|${item.tipo}|${(item.categoria || '').trim().toLowerCase()}`;
                         if (!mapaSeries.has(chave) || item.data > mapaSeries.get(chave).data) {
                             mapaSeries.set(chave, item);
                         }
@@ -796,6 +860,7 @@
                             item.recorrente &&
                             (item.descricao || '').trim().toLowerCase() === (modelo.descricao || '').trim().toLowerCase() &&
                             item.tipo === modelo.tipo &&
+                            (item.categoria || '').trim().toLowerCase() === (modelo.categoria || '').trim().toLowerCase() &&
                             item.data &&
                             item.data.startsWith(chaveMesDestino)
                         );
@@ -947,8 +1012,11 @@
             const [novaCategoria, setNovaCategoria] = React.useState('Moradia');
             const [novaData, setNovaData] = React.useState(mesAtual + '-01');
             const [novoRecorrente, setNovoRecorrente] = React.useState(false);
+            const [anoRecorrenciaCadastro, setAnoRecorrenciaCadastro] = React.useState(() => mesAtual.slice(0, 4));
+            const [mesesRecorrenciaCadastro, setMesesRecorrenciaCadastro] = React.useState(() =>
+                obterMesesRestantesDoAno(mesAtual + '-01')
+            );
 
-            // Ações de gerenciamento de categorias
             const adicionarNovaCategoria = (ev) => {
                 ev.preventDefault();
                 const nomeLimpo = nomeNovaCategoria.trim();
@@ -1037,85 +1105,136 @@
             React.useEffect(() => {
                 setNovaData(prev => {
                     const dia = (prev && prev.split('-')[2]) ? prev.split('-')[2] : '01';
-                    return `${mesAtual}-${dia}`;
+                    const atualizada = `${mesAtual}-${dia}`;
+                    setAnoRecorrenciaCadastro(mesAtual.slice(0, 4));
+                    setMesesRecorrenciaCadastro(obterMesesRestantesDoAno(atualizada));
+                    return atualizada;
                 });
             }, [mesAtual]);
 
+            const aoAlterarDataCadastro = (novaDataInput) => {
+                setNovaData(novaDataInput);
+                if (/^\d{4}-\d{2}-\d{2}$/.test(novaDataInput)) {
+                    setAnoRecorrenciaCadastro(novaDataInput.slice(0, 4));
+                    setMesesRecorrenciaCadastro(obterMesesRestantesDoAno(novaDataInput));
+                }
+            };
+
+            const aoAlternarRecorrenteCadastro = (marcado) => {
+                setNovoRecorrente(marcado);
+                if (marcado) {
+                    const dataRef = /^\d{4}-\d{2}-\d{2}$/.test(novaData) ? novaData : `${mesAtual}-01`;
+                    setAnoRecorrenciaCadastro(dataRef.slice(0, 4));
+                    setMesesRecorrenciaCadastro(obterMesesRestantesDoAno(dataRef));
+                }
+            };
+
+            const alternarMesRecorrenciaCadastro = (mesNum) => {
+                setMesesRecorrenciaCadastro(prev => {
+                    const jaExiste = prev.includes(mesNum);
+                    return jaExiste
+                        ? prev.filter(m => m !== mesNum)
+                        : prev.concat(mesNum).sort();
+                });
+            };
+
+            const alternarTodosMesesRecorrenciaCadastro = () => {
+                setMesesRecorrenciaCadastro(prev =>
+                    prev.length === 12 ? [] : [].concat(TODOS_MESES_NUM)
+                );
+            };
+
             const adicionarLancamento = (ev) => {
                 ev.preventDefault();
-                if (!novaDescricao || !novoValor) return;
+                const descLimpa = String(novaDescricao || '').trim();
+                const valorNumerico = parseFloat(novoValor);
+                if (!descLimpa || isNaN(valorNumerico)) return;
 
-                const descNormalizada = novaDescricao.trim().toLowerCase();
-                const mesInicial = novaData.slice(0, 7);
+                const dataBase = /^\d{4}-\d{2}-\d{2}$/.test(String(novaData || '').trim())
+                    ? String(novaData).trim()
+                    : `${mesAtual}-01`;
 
-                if (novoRecorrente) {
-                    const jaExisteInicial = lancamentos.some(item =>
-                        item.recorrente &&
-                        (item.descricao || '').trim().toLowerCase() === descNormalizada &&
-                        item.tipo === novoTipo &&
-                        item.data &&
-                        item.data.startsWith(mesInicial)
-                    );
-                    if (jaExisteInicial) {
-                        alert(`Já existe um lançamento recorrente "${novaDescricao}" em ${mesInicial}.`);
-                        return;
-                    }
+                const descNormalizada = descLimpa.toLowerCase();
+                const catNormalizada = String(novaCategoria || 'Outros').trim().toLowerCase();
+
+                if (!novoRecorrente) {
+                    const novoItem = {
+                        id: Date.now(),
+                        descricao: descLimpa,
+                        valor: valorNumerico,
+                        tipo: novoTipo,
+                        categoria: novaCategoria,
+                        data: dataBase,
+                        status: 'pendente',
+                        recorrente: false
+                    };
+                    setLancamentos([novoItem].concat(lancamentos));
+                    setNovaDescricao('');
+                    setNovoValor('');
+                    alert('Adicionado com sucesso!');
+                    return;
                 }
 
-                const novoItem = {
-                    id: Date.now(),
-                    descricao: novaDescricao.trim(),
-                    valor: parseFloat(novoValor),
-                    tipo: novoTipo,
-                    categoria: novaCategoria,
-                    data: novaData,
-                    status: 'pendente',
-                    recorrente: novoRecorrente
-                };
+                const anoAlvoStr = String(anoRecorrenciaCadastro || '').trim();
+                if (!/^\d{4}$/.test(anoAlvoStr)) {
+                    alert('Informe um ano válido com 4 dígitos para a recorrência.');
+                    return;
+                }
 
-                let novosDados = [novoItem].concat(lancamentos);
+                if (mesesRecorrenciaCadastro.length === 0) {
+                    alert('Selecione pelo menos um mês para cadastrar a recorrência.');
+                    return;
+                }
+
+                const diaPreferencial = (dataBase.split('-')[2]) || '01';
+                const novosItens = [].concat(lancamentos);
+                let mesesCriados = 0;
                 let mesesIgnorados = 0;
 
-                if (novoRecorrente) {
-                    const partes = novaData.split('-');
-                    const anoCadastro = parseInt(partes[0], 10);
-                    const mesCadastro = parseInt(partes[1], 10);
-                    const diaPreferencial = partes[2] || '01';
+                mesesRecorrenciaCadastro.forEach((mesNum, idx) => {
+                    const chaveMes = `${anoAlvoStr}-${mesNum}`;
+                    const jaExisteNoMes = novosItens.some(item =>
+                        item.recorrente &&
+                        String(item.descricao || '').trim().toLowerCase() === descNormalizada &&
+                        item.tipo === novoTipo &&
+                        String(item.categoria || '').trim().toLowerCase() === catNormalizada &&
+                        item.data &&
+                        item.data.startsWith(chaveMes)
+                    );
 
-                    let idx = 1;
-                    for (let mes = mesCadastro + 1; mes <= 12; mes++) {
-                        const mesStr = String(mes).padStart(2, '0');
-                        const chaveMes = `${anoCadastro}-${mesStr}`;
-                        const jaExisteNoMes = novosDados.some(item =>
-                            item.recorrente &&
-                            (item.descricao || '').trim().toLowerCase() === descNormalizada &&
-                            item.tipo === novoTipo &&
-                            item.data &&
-                            item.data.startsWith(chaveMes)
-                        );
-
-                        if (jaExisteNoMes) {
-                            mesesIgnorados++;
-                            continue;
-                        }
-
-                        const proximaData = montarDataNoMesPreservandoDia(anoCadastro, mesStr, diaPreferencial);
-                        novosDados.push(Object.assign({}, novoItem, {
-                            id: Date.now() + idx,
-                            data: proximaData
-                        }));
-                        idx++;
+                    if (jaExisteNoMes) {
+                        mesesIgnorados++;
+                        return;
                     }
+
+                    const dataNoMes = montarDataNoMesPreservandoDia(anoAlvoStr, mesNum, diaPreferencial);
+                    novosItens.unshift({
+                        id: Date.now() + idx + Math.random(),
+                        descricao: descLimpa,
+                        valor: valorNumerico,
+                        tipo: novoTipo,
+                        categoria: novaCategoria,
+                        data: dataNoMes,
+                        status: 'pendente',
+                        recorrente: true
+                    });
+                    mesesCriados++;
+                });
+
+                if (mesesCriados === 0) {
+                    alert(`Todos os meses selecionados de ${anoAlvoStr} já possuem "${descLimpa}" cadastrado.`);
+                    return;
                 }
 
-                setLancamentos(novosDados);
+                setLancamentos(novosItens);
                 setNovaDescricao('');
                 setNovoValor('');
-                if (mesesIgnorados > 0) {
-                    alert(`Adicionado com sucesso! (${mesesIgnorados} ${mesesIgnorados === 1 ? 'mês já existente foi ignorado' : 'meses já existentes foram ignorados'})`);
-                } else {
-                    alert('Adicionado com sucesso!');
-                }
+                setNovoRecorrente(false);
+
+                const resumoExtra = mesesIgnorados > 0
+                    ? ` (${mesesIgnorados} ${mesesIgnorados === 1 ? 'mês já existente ignorado' : 'meses já existentes ignorados'})`
+                    : '';
+                alert(`Recorrência cadastrada em ${anoAlvoStr}! ${mesesCriados} ${mesesCriados === 1 ? 'mês registrado' : 'meses registrados'}${resumoExtra}.`);
             };
 
             const renderizarGraficoPizzaCircular = (listaItens, tipoFiltro) => {
@@ -1580,7 +1699,7 @@
                                     e('input', {
                                         type: 'date',
                                         value: novaData,
-                                        onChange: (ev) => setNovaData(ev.target.value),
+                                        onChange: (ev) => aoAlterarDataCadastro(ev.target.value),
                                         className: 'px-3 py-2.5 border border-slate-200 rounded-xl text-base sm:text-sm font-medium text-slate-700 bg-slate-50/70 focus:bg-white outline-none focus:border-brand-600 transition tabular-nums'
                                     })
                                 ),
@@ -1589,12 +1708,57 @@
                                         type: 'checkbox',
                                         id: 'recorrente',
                                         checked: novoRecorrente,
-                                        onChange: (ev) => setNovoRecorrente(ev.target.checked),
+                                        onChange: (ev) => aoAlternarRecorrenteCadastro(ev.target.checked),
                                         className: 'w-4 h-4 accent-brand-600 border-slate-300 rounded'
                                     }),
-                                    e('span', { className: 'text-xs text-slate-600 font-semibold' }, `Repetir todo mês (até Dez/${(novaData || mesAtual).slice(0, 4)})`)
+                                    e('span', { className: 'text-xs text-slate-600 font-semibold' }, 'Repetir todo mês (selecionar período)')
                                 ),
-                                e('button', { type: 'submit', className: 'w-full bg-brand-600 text-white py-3 rounded-xl font-bold text-sm hover:bg-brand-700 active:scale-[0.99] transition shadow-sm' }, 'Salvar Lançamento')
+                                novoRecorrente && e('div', { className: 'bg-slate-50/90 p-3.5 rounded-2xl border border-slate-200/80 space-y-3' },
+                                    e('div', { className: 'flex items-center justify-between gap-3 bg-white p-2.5 rounded-xl border border-slate-200/80' },
+                                        e('label', { htmlFor: 'anoRecorrenciaCadastro', className: 'text-xs font-bold text-navy-900' }, 'Ano do lançamento:'),
+                                        e('input', {
+                                            id: 'anoRecorrenciaCadastro',
+                                            type: 'number',
+                                            min: '2000',
+                                            max: '2100',
+                                            value: anoRecorrenciaCadastro,
+                                            onChange: (ev) => setAnoRecorrenciaCadastro(ev.target.value),
+                                            className: 'w-28 px-3 py-1 border border-slate-300 rounded-xl text-base sm:text-sm font-extrabold text-navy-900 text-center bg-white outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-600/15 tabular-nums',
+                                            required: true
+                                        })
+                                    ),
+                                    e('div', { className: 'space-y-2' },
+                                        e('div', { className: 'flex items-center justify-between' },
+                                            e('span', { className: 'text-[11px] font-bold uppercase tracking-wider text-slate-500' },
+                                                `MESES (${mesesRecorrenciaCadastro.length}/12)`
+                                            ),
+                                            e('button', {
+                                                type: 'button',
+                                                onClick: alternarTodosMesesRecorrenciaCadastro,
+                                                className: 'text-[11px] font-bold text-brand-600 hover:text-brand-700 hover:underline transition'
+                                            }, mesesRecorrenciaCadastro.length === 12 ? 'Desmarcar todos' : 'Marcar todos')
+                                        ),
+                                        e('div', { className: 'grid grid-cols-4 gap-1.5' },
+                                            MESES_SELECAO.map(m => {
+                                                const ativo = mesesRecorrenciaCadastro.includes(m.num);
+                                                return e('button', {
+                                                    key: m.num,
+                                                    type: 'button',
+                                                    onClick: () => alternarMesRecorrenciaCadastro(m.num),
+                                                    title: m.nome,
+                                                    className: `py-2 rounded-xl text-xs font-bold border transition tabular-nums ${ativo
+                                                        ? 'bg-navy-900 text-white border-navy-900 shadow-sm'
+                                                        : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'}`
+                                                }, m.curto);
+                                            })
+                                        )
+                                    )
+                                ),
+                                e('button', { type: 'submit', className: 'w-full bg-brand-600 text-white py-3 rounded-xl font-bold text-sm hover:bg-brand-700 active:scale-[0.99] transition shadow-sm' },
+                                    novoRecorrente
+                                        ? `Salvar Lançamento (${mesesRecorrenciaCadastro.length} ${mesesRecorrenciaCadastro.length === 1 ? 'mês' : 'meses'})`
+                                        : 'Salvar Lançamento'
+                                )
                             )
                         ),
                         e('div', { className: 'bg-white p-4 rounded-2xl border border-slate-200/80 shadow-card space-y-3' },
@@ -1755,7 +1919,7 @@
                             e('div', { className: 'space-y-2' },
                                 e('div', { className: 'flex items-center justify-between' },
                                     e('span', { className: 'text-[11px] font-bold uppercase tracking-wider text-slate-500' },
-                                        `Meses (${modalDuplicacao.mesesSelecionados.length}/12)`
+                                        `MESES (${modalDuplicacao.mesesSelecionados.length}/12)`
                                     ),
                                     e('button', {
                                         type: 'button',
@@ -1884,36 +2048,71 @@
                         )
                     )
                 ),
-                itemParaExcluir && e('div', { className: 'fixed inset-0 bg-navy-950/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4' },
-                    e('div', { className: 'bg-white w-full max-w-sm p-5 rounded-3xl shadow-modal space-y-3 border border-slate-200/80' },
-                        e('div', { className: 'flex items-center gap-2' },
-                            e('span', { className: 'w-7 h-7 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center' },
-                                e(Icone, { nome: 'trash', className: 'w-3.5 h-3.5' })
+                // MODAL DE EXCLUSÃO DE RECORRÊNCIA (MESMO LAYOUT DA DUPLICAÇÃO)
+                modalExclusaoRecorrente && e('div', { className: 'fixed inset-0 bg-navy-950/50 backdrop-blur-[2px] z-50 flex items-center justify-center p-4' },
+                    e('div', { className: 'bg-white w-full max-w-sm p-5 rounded-3xl shadow-modal border border-slate-200/80 space-y-4' },
+                        e('div', { className: 'flex items-center gap-2.5' },
+                            e('span', { className: 'w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0' },
+                                e(Icone, { nome: 'trash', className: 'w-4 h-4' })
                             ),
-                            e('h3', { className: 'text-sm font-extrabold text-navy-900' }, 'Excluir Recorrente')
+                            e('div', { className: 'min-w-0' },
+                                e('h3', { className: 'text-sm font-extrabold text-navy-900 leading-tight' }, 'Excluir Recorrente'),
+                                e('p', { className: 'text-[11px] font-medium text-slate-500 truncate mt-0.5' },
+                                    `${modalExclusaoRecorrente.itemBase.descricao} (${formatarMoeda(modalExclusaoRecorrente.itemBase.valor)})`
+                                )
+                            )
                         ),
-                        e('p', { className: 'text-xs text-slate-600 leading-relaxed' }, `Como você deseja excluir "${itemParaExcluir.descricao}"?`),
-                        e('div', { className: 'space-y-2 pt-1' },
-                            e('button', { 
-                                type: 'button', 
-                                onClick: () => confirmarExclusao('futuros'), 
-                                className: 'w-full bg-brand-600 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-sm' 
-                            }, 'Excluir deste mês em diante'),
-                            e('button', { 
-                                type: 'button', 
-                                onClick: () => confirmarExclusao('todos'), 
-                                className: 'w-full bg-rose-600 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-rose-700 transition shadow-sm' 
-                            }, 'Excluir toda a série recorrente'),
-                            e('button', { 
-                                type: 'button', 
-                                onClick: () => confirmarExclusao('este'), 
-                                className: 'w-full bg-navy-900 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-navy-800 transition shadow-sm' 
-                            }, 'Excluir apenas este mês'),
-                            e('button', { 
-                                type: 'button', 
-                                onClick: () => setItemParaExcluir(null), 
-                                className: 'w-full bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-200 transition' 
-                            }, 'Cancelar')
+                        e('form', { onSubmit: confirmarExclusao, className: 'space-y-3.5' },
+                            e('div', { className: 'flex items-center justify-between gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200/80' },
+                                e('label', { htmlFor: 'anoAlvoExclusao', className: 'text-xs font-bold text-navy-900' }, 'Ano para excluir:'),
+                                e('input', {
+                                    id: 'anoAlvoExclusao',
+                                    type: 'number',
+                                    min: '2000',
+                                    max: '2100',
+                                    value: modalExclusaoRecorrente.anoAlvo,
+                                    onChange: (ev) => setModalExclusaoRecorrente(Object.assign({}, modalExclusaoRecorrente, { anoAlvo: ev.target.value })),
+                                    className: 'w-28 px-3 py-1.5 border border-slate-300 rounded-xl text-base sm:text-sm font-extrabold text-navy-900 text-center bg-white outline-none focus:border-rose-600 focus:ring-2 focus:ring-rose-600/15 tabular-nums',
+                                    required: true
+                                })
+                            ),
+                            e('div', { className: 'space-y-2' },
+                                e('div', { className: 'flex items-center justify-between' },
+                                    e('span', { className: 'text-[11px] font-bold uppercase tracking-wider text-slate-500' },
+                                        `MESES (${modalExclusaoRecorrente.mesesSelecionados.length}/12)`
+                                    ),
+                                    e('button', {
+                                        type: 'button',
+                                        onClick: alternarTodosMesesModalExclusao,
+                                        className: 'text-[11px] font-bold text-brand-600 hover:text-brand-700 hover:underline transition'
+                                    }, modalExclusaoRecorrente.mesesSelecionados.length === 12 ? 'Desmarcar todos' : 'Marcar todos')
+                                ),
+                                e('div', { className: 'grid grid-cols-4 gap-1.5' },
+                                    MESES_SELECAO.map(m => {
+                                        const ativo = modalExclusaoRecorrente.mesesSelecionados.includes(m.num);
+                                        return e('button', {
+                                            key: m.num,
+                                            type: 'button',
+                                            onClick: () => alternarMesModalExclusao(m.num),
+                                            title: m.nome,
+                                            className: `py-2 rounded-xl text-xs font-bold border transition tabular-nums ${ativo
+                                                ? 'bg-navy-900 text-white border-navy-900 shadow-sm'
+                                                : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'}`
+                                        }, m.curto);
+                                    })
+                                )
+                            ),
+                            e('div', { className: 'flex gap-2 pt-1' },
+                                e('button', {
+                                    type: 'button',
+                                    onClick: () => setModalExclusaoRecorrente(null),
+                                    className: 'flex-1 bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-200 transition'
+                                }, 'Cancelar'),
+                                e('button', {
+                                    type: 'submit',
+                                    className: 'flex-1 bg-rose-600 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-rose-700 transition shadow-sm'
+                                }, `Excluir (${modalExclusaoRecorrente.mesesSelecionados.length} ${modalExclusaoRecorrente.mesesSelecionados.length === 1 ? 'mês' : 'meses'})`)
+                            )
                         )
                     )
                 ),
