@@ -1384,7 +1384,7 @@
                             return e('div', { className: 'bg-white border border-slate-200 rounded-3xl overflow-hidden' },
                                 e('div', { className: 'px-4 py-2.5 border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-widest text-navy-900' }, 'Próximas contas'),
                                 proximas.length > 0 && e('div', { className: 'flex items-center gap-3 px-4 py-2 border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400' },
-                                    e('span', { className: 'w-11 shrink-0' }, 'Dia'),
+                                    e('span', { className: 'w-8 shrink-0' }, 'Dia'),
                                     e('span', { className: 'flex-1 min-w-0' }, 'Descrição'),
                                     e('span', { className: 'w-28 shrink-0 text-right' }, 'Valor'),
                                     e('span', { className: 'w-9 shrink-0 text-center' }, 'Pago')
@@ -1392,9 +1392,9 @@
                                 proximas.length === 0
                                     ? e('p', { className: 'text-xs text-slate-400 font-medium px-4 py-4' }, 'Nenhuma conta pendente neste mês.')
                                     : proximas.map(item => e('div', { key: item.id, className: 'flex items-center gap-3 px-4 py-3 border-b border-slate-100 last:border-b-0' },
-                                        e('span', { className: 'w-11 shrink-0 text-xs font-extrabold text-slate-500 tabular-nums' }, formatarDataParaExcel(item.data).slice(0, 5)),
+                                        e('span', { className: 'w-8 shrink-0 text-xs font-extrabold text-slate-500 tabular-nums' }, (item.data || '').slice(8, 10)),
                                         e('div', { className: 'flex-1 min-w-0' },
-                                            e('p', { className: 'text-sm font-bold text-slate-800 truncate' }, item.descricao),
+                                            e('p', { className: 'text-[13px] leading-snug font-bold text-slate-800 break-words' }, item.descricao),
                                             e('p', { className: 'text-[11px] font-medium text-slate-400' }, item.categoria)
                                         ),
                                         e('p', { className: 'w-28 shrink-0 text-right text-sm font-extrabold text-slate-900 tabular-nums' }, formatarMoeda(item.valor)),
@@ -1469,7 +1469,7 @@
                         ),
                         e('div', { className: 'bg-white border border-slate-200 rounded-3xl overflow-hidden' },
                             lancamentosAnaliticoFiltrados.length > 0 && e('div', { className: 'flex items-center gap-3 px-4 py-2 bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500' },
-                                e('span', { className: 'w-11 shrink-0' }, 'Dia'),
+                                e('span', { className: 'w-8 shrink-0' }, 'Dia'),
                                 e('span', { className: 'flex-1 min-w-0' }, 'Descrição'),
                                 e('span', { className: 'w-28 shrink-0 text-right' }, 'Valor'),
                                 e('span', { className: 'w-9 shrink-0 text-center' }, 'Pago')
@@ -1477,9 +1477,9 @@
                             lancamentosAnaliticoFiltrados.map(item => {
                                 const pago = item.tipo === 'despesa' && item.status === 'pago';
                                 return e('div', { key: item.id, className: 'flex items-start gap-3 px-4 py-3 border-b border-slate-100 last:border-b-0' },
-                                    e('span', { className: 'w-11 shrink-0 pt-0.5 text-xs font-extrabold text-slate-500 tabular-nums' }, formatarDataParaExcel(item.data).slice(0, 5)),
+                                    e('span', { className: 'w-8 shrink-0 pt-0.5 text-xs font-extrabold text-slate-500 tabular-nums' }, (item.data || '').slice(8, 10)),
                                     e('div', { className: 'flex-1 min-w-0' },
-                                        e('p', { className: `text-sm font-bold truncate ${pago ? 'line-through text-slate-400' : 'text-slate-800'}` }, item.descricao),
+                                        e('p', { className: `text-[13px] leading-snug font-bold break-words ${pago ? 'line-through text-slate-400' : 'text-slate-800'}` }, item.descricao),
                                         e('p', { className: 'text-[11px] font-medium text-slate-400 mt-0.5 flex items-center gap-1' },
                                             item.categoria,
                                             item.recorrente && e(Icone, { nome: 'repeat', className: 'w-3 h-3 text-brand-600' })
@@ -1879,7 +1879,7 @@
                                 e('h3', { className: 'text-sm font-extrabold text-navy-900 leading-tight' },
                                     modalDuplicacao.modo === 'unico' ? 'Duplicar Lançamento' : 'Duplicar Recorrentes'
                                 ),
-                                e('p', { className: 'text-[11px] font-medium text-slate-500 truncate mt-0.5' },
+                                e('p', { className: 'text-[11px] font-medium text-slate-500 break-words mt-0.5' },
                                     modalDuplicacao.modo === 'unico' && modalDuplicacao.itemBase
                                         ? `${modalDuplicacao.itemBase.descricao} (${formatarMoeda(modalDuplicacao.itemBase.valor)})`
                                         : `Séries recorrentes de ${anoVigente}`
@@ -2041,7 +2041,7 @@
                             ),
                             e('div', { className: 'min-w-0' },
                                 e('h3', { className: 'text-sm font-extrabold text-navy-900 leading-tight' }, 'Excluir Recorrente'),
-                                e('p', { className: 'text-[11px] font-medium text-slate-500 truncate mt-0.5' },
+                                e('p', { className: 'text-[11px] font-medium text-slate-500 break-words mt-0.5' },
                                     `${modalExclusaoRecorrente.itemBase.descricao} (${formatarMoeda(modalExclusaoRecorrente.itemBase.valor)})`
                                 )
                             )
